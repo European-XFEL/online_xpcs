@@ -22,4 +22,5 @@ setup(
     ext_modules=cythonize(extensions, language_level = "3"),
     package_dir={"": "src"},
     packages=find_packages("src"),
+    install_requires=['numpy', 'Cython']
 )
