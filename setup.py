@@ -8,8 +8,8 @@ cpp_compile_args = ['-std=c++20', '-O3',
                     '-m64','-funroll-loops',
                     '-march=native']
 
-extensions = [Extension('online_xpcs.online_xpcs.online_xpcs', 
-                        ['src/online_xpcs/cpp/online_xpcs.pyx', 'src/online_xpcs/cpp/online_xpcs_impl.cpp'],
+extensions = [Extension('online_xpcs.online_xpcs.cpp_kernels', 
+                        ['src/online_xpcs/cpp/xpcs_cpp.pyx', 'src/online_xpcs/cpp/xpcs_impl.cpp'],
                         include_dirs=['src/online_xpcs/cpp',numpy.get_include()], 
                         language='c++',
                         extra_compile_args=cpp_compile_args)]
