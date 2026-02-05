@@ -58,8 +58,8 @@ jobs:
 
       - name: Set up cython version ${{ matrix.cython-version }}
         run: |
-          python -m pip install --upgrade pip
-          pip3 install cython==${{ matrix.cython-version }}
+          python -m pip install pip --upgrade
+          pip3 install Cython==${{ matrix.cython-version }}
 
       - name: Display Version numbers
         run: |
@@ -69,6 +69,7 @@ jobs:
           python -c "import sys; print(sys.version);"
           echo Numpy version
           python -c "import numpy; print(numpy.__version__);"
+          pip list
       
       - name: install online_xpcs
         run: |
