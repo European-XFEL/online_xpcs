@@ -58,57 +58,56 @@ jobs:
 
       - name: setup venv
         run: |
-          which python
-          python -m venv .venv
+          which python3
+          python3 -m venv .venv
           source .venv/bin/activate
-          which python
+          python3 -m pip install --upgrade pip setuptools wheel
+          which python3
       
       - name: Set up numpy version ${{ matrix.numpy-version }}
         run: |
-          which python
+          which python3
           source .venv/bin/activate
-          which python
-          python -m pip install --upgrade pip
-          pip install --upgrade pip setuptools wheel
-          pip install numpy==${{ matrix.numpy-version }}
+          which python3
+          python3 -m pip install numpy==${{ matrix.numpy-version }}
 
       - name: Set up cython version ${{ matrix.cython-version }}
         run: |
-          which python
+          which python3
           source .venv/bin/activate
-          which python
-          python -m pip install pip --upgrade
-          pip install Cython==${{ matrix.cython-version }}
-          python -c "from Cython.Build import cythonize; print('cython import working');"
+          which python3
+          python3 -m pip install Cython==${{ matrix.cython-version }}
+          python3 -c "from Cython.Build import cythonize; print('cython import working');"
 
       - name: Display Version numbers
         run: |
-          which python
+          which python3
           source .venv/bin/activate
-          which python
+          which python3
           echo GCC version
           echo -----------
           gcc --version
           echo Python version
           echo --------------
-          python -c "import sys; print(sys.version);"
-          pip list
+          python3 -c "import sys; print(sys.version);"
+          python3 -m pip list
       
       - name: install online_xpcs
         run: |
-          which python
+          which python3
           source .venv/bin/activate
-          which python
-          python -c "from Cython.Build import cythonize; print('cython import working');"
-          pip list
-          pip install .
+          which python3
+          python3 -c "from Cython.Build import cythonize; print('cython import working');"
+          python3 -m pip list
+          which python3
+          python3 -m pip install .
 
       # Runs a set of commands using the runners shell
       - name: test 
         run: |
-          which python
+          which python3
           source .venv/bin/activate
-          which python
+          which python3
           python3 test.py
           
 
