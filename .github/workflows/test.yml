@@ -60,6 +60,7 @@ jobs:
       - name: setup venv
         run: |
           sudo apt-get install build-essential
+          sudo apt-get install build-essential python3-dev
           which python3
           python3 -m venv .venv
           source .venv/bin/activate
