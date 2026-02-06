@@ -56,20 +56,29 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: setup venv
+          which python
+          python -m venv .venv
+          source .venv/bin/activate
+          which python
+      
       - name: Set up numpy version ${{ matrix.numpy-version }}
         run: |
+          which python
           python -m pip install --upgrade pip
-          pip3 install --upgrade pip setuptools wheel
-          pip3 install numpy==${{ matrix.numpy-version }}
+          pip install --upgrade pip setuptools wheel
+          pip install numpy==${{ matrix.numpy-version }}
 
       - name: Set up cython version ${{ matrix.cython-version }}
         run: |
+          which python
           python -m pip install pip --upgrade
-          pip3 install Cython==${{ matrix.cython-version }}
+          pip install Cython==${{ matrix.cython-version }}
           python -c "import Cython; print('cython import working?');"
 
       - name: Display Version numbers
         run: |
+          which python
           echo GCC version
           echo -----------
           gcc --version
@@ -80,11 +89,13 @@ jobs:
       
       - name: install online_xpcs
         run: |
+          which python
           pip3 install .
 
       # Runs a set of commands using the runners shell
       - name: test 
         run: |
+          which python
           python3 test.py
           
 
