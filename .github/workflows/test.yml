@@ -68,6 +68,7 @@ jobs:
       
       - name: Set up numpy version ${{ matrix.numpy-version }}
         run: |
+          python3 -m pip install Cython==${{ matrix.cython-version }}
           which python3
           source .venv/bin/activate
           which python3
