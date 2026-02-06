@@ -100,6 +100,7 @@ jobs:
           source .venv/bin/activate
           which python
           python -c "from Cython.Build import cythonize; print('cython import working');"
+          pip list
           pip install .
 
       # Runs a set of commands using the runners shell
