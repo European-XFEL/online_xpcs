@@ -66,6 +66,7 @@ jobs:
         run: |
           python -m pip install pip --upgrade
           pip install Cython==${{ matrix.cython-version }}
+          python -c "import Cython; print("cython import working?");"
 
       - name: Display Version numbers
         run: |
