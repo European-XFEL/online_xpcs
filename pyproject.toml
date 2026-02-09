@@ -1,0 +1,25 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools", "numpy", "cython"]
+
+[project]
+name = "online_xpcs"
+version = "1.0"
+description = "online xpcs computation"
+authors = [{name = "Mads B Jakobsen", email = "mads.jakobsen@xfel.eu"}]
+dependencies = [
+    "packaging",
+    "numpy"
+]
+requires-python = ">=3.6"
+readme = {file = "README.md", content-type = "text/markdown"}
+license = {text = "Mozilla Public License 2.0 (MPL 2.0)"}
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+
