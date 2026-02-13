@@ -59,36 +59,25 @@ jobs:
 
       - name: setup venv
         run: |
-          sudo apt-get install build-essential
+          #sudo apt-get install build-essential
           sudo apt-get install build-essential python3-dev
-          which python3
           python3 -m venv .venv
           source .venv/bin/activate
-          which python3
           python3 -m pip install --upgrade pip setuptools
-          
-      
+                
       - name: Set up numpy version ${{ matrix.numpy-version }}
         run: |
-          python3 -m pip install Cython==${{ matrix.cython-version }}
-          which python3
           source .venv/bin/activate
-          which python3
           python3 -m pip install numpy==${{ matrix.numpy-version }}
 
       - name: Set up cython version ${{ matrix.cython-version }}
         run: |
-          which python3
           source .venv/bin/activate
-          which python3
           python3 -m pip install Cython==${{ matrix.cython-version }}
-          python3 -c "from Cython.Build import cythonize; print('cython import working');"
 
       - name: Display Version numbers
         run: |
-          which python3
           source .venv/bin/activate
-          which python3
           echo GCC version
           echo -----------
           gcc --version
@@ -99,26 +88,23 @@ jobs:
       
       - name: install online_xpcs
         run: |
-          which python3
           source .venv/bin/activate
-          python3 -m pip install --upgrade pip setuptools
-          which python3
-          python3 -c "from Cython.Build import cythonize; print('cython import working');"
-          python3 -m pip list
-          which python3
           python3 -m pip install .
-          #python3 setup.py build_ext --inplace
-          #python3 setup.py develop
+          
 
-        #python3 -m pip install .
-        
-
-      # Runs a set of commands using the runners shell
-      - name: test 
+      - name: Test with pytest 
         run: |
-          which python3
           source .venv/bin/activate
-          which python3
-          python3 test.py
+          python3 -m pip install pytest
+          pytest tests.py --doctest-modules --junitxml=junit/test-results-${{ matrix.python-version }}-${{ matrix.numpy-version }}-${{ matrix.cython-version }}.xml
+          
+      - name: Upload pytest test results
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-results-${{ matrix.python-version }}-${{ matrix.numpy-version }}-${{ matrix.cython-version }}
+          path: junit/test-results-${{ matrix.python-version }}-${{ matrix.numpy-version }}-${{ matrix.cython-version }}.xml
+        # Use always() to always run this step to publish test results when there are test failures
+        if: ${{ always() }}
+
           
 

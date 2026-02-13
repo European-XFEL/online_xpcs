@@ -2,7 +2,7 @@ import numpy as np
 
 import online_xpcs
 import math
-
+import time
 
 def generateTestData(timeDim=350, 
                        slowScanDim=512, 
@@ -125,7 +125,22 @@ def generate_roi_array(slowScanDim, fastScanDim,numRois):
 
 
 
-
+def utility_print_xpcs_output(output_dict, text, imageDimension):
+    print(f"output from {text}:")
+    print("----------------------")
+    print('count_pixel_ignored_due_to_mask', output_dict['count_pixel_ignored_due_to_mask'] )
+    print('count_pixel_ignored_due_to_nans', output_dict['count_pixel_ignored_due_to_nans'] )
+    print('count_pixel_ignored_due_to_below_threshold', output_dict['count_pixel_ignored_due_to_below_threshold'] )
+    print('count_pixel_ignored_due_to_above_threshold', output_dict['count_pixel_ignored_due_to_above_threshold'] )
+    print('count', output_dict['count'])
+    print('histogram_0_to_9', output_dict['histogram_0_to_9'])
+    print('total_num_pixel_above_9', output_dict['total_num_photons_above_9'])
+    print('total_num_photons', output_dict['total_num_photons'])
+    print("NAN + MIN + MAX + BIN ")
+    print(f"{output_dict['count_pixel_ignored_due_to_nans']} + {output_dict['count_pixel_ignored_due_to_below_threshold']} + {output_dict['count_pixel_ignored_due_to_above_threshold']} + {output_dict['count']} = {output_dict['count_pixel_ignored_due_to_nans'] + output_dict['count_pixel_ignored_due_to_below_threshold'] + output_dict['count_pixel_ignored_due_to_above_threshold'] + np.sum(output_dict['count'])}")
+    print(f"imagedim - previous number = ", imageDimension - (output_dict['count_pixel_ignored_due_to_nans'] + output_dict['count_pixel_ignored_due_to_below_threshold'] + output_dict['count_pixel_ignored_due_to_above_threshold'] + np.sum(output_dict['count'])), "shoule equal masked pixel")
+    print("----------------------------------------")
+    
 
     
 def hello_world():
@@ -133,24 +148,35 @@ def hello_world():
 
     print("hello world!")
 
-    timeDim = 200
-    slowScanDim = 100
-    fastScanDim = 123
+    timeDim = 20
+    slowScanDim = 512
+    fastScanDim = 128
+    imageDimension = slowScanDim*fastScanDim
+    photonEnergy = 9.0
 
     test_data = generateTestData(timeDim = timeDim, 
                                  slowScanDim=slowScanDim, 
-                                 fastScanDim=fastScanDim)
+                                 fastScanDim=fastScanDim,
+                                 probBelowThreshold=0.005,
+                                 probAboveThreshold=0.005,
+                                 probNans=0.005,
+                                 chanceOfPhotonPerPixel=0.1,
+                                 photonEnergy=photonEnergy,
+                                 sigma=0.16)
+
+    
     print("test_data generated")
     print(f"type {type(test_data)}")
     print(f"shape {test_data.shape}")
     print(f"dims {test_data.ndim}")
 
     # make ROIs:
-    numRois = 8
+    numRois = 3
     rois = generate_roi_array(slowScanDim,
                        fastScanDim,
                        numRois)
-
+    
+    #rois[:] = 1
     print("ROI array:")
     print(f"roi array shape {rois.shape}")
     print(f"roi array dtype {rois.dtype}")
@@ -158,9 +184,38 @@ def hello_world():
     for roi_idx in range(-1, numRois):
         print(f"roi array has {np.sum(rois==roi_idx)} number of {roi_idx}")
 
+
+    print("calling py reference...")
+    test_data_reference = test_data.copy()
+    rois_reference = rois.copy()
+    timestamp = time.perf_counter()
+    output_reference = online_xpcs.compute_ttcf_from_non_photonized_data_pythonreference(test_data_reference, photonEnergy, rois_reference, numRois)
+    timestamp2 = time.perf_counter()
+    print(f"...done {timestamp2-timestamp}")
+    utility_print_xpcs_output(output_reference, 'python xpcs reference', imageDimension)
+
+    print("calling cpp impl...")
+    test_data_online = test_data.copy()
+    rois_online = rois.copy()
+    rois_list = online_xpcs.qMaskToqList(rois_online, numRois)
+    timestamp = time.perf_counter()
+
+
+    output_online = online_xpcs.compute_ttcf_from_non_photonized_float_data(test_data_online, photonEnergy, rois_online, rois_list, numRois)
+    timestamp2 = time.perf_counter()
+    print(f"...done {timestamp2-timestamp}")
     
-        
+    utility_print_xpcs_output(output_online, 'python xpcs online', imageDimension)
     online_xpcs.package_hello_world()
 
 if __name__ == '__main__':
     hello_world()
+
+
+# content of test_sample.py
+def func(x):
+    return x + 1
+
+
+def test_answer():
+    assert func(3) == 5
