@@ -268,13 +268,15 @@ def test_XPCS():
         assert out1['count_pixel_ignored_due_to_nans'] == out2['count_pixel_ignored_due_to_nans']
         assert out1['count_pixel_ignored_due_to_below_threshold'] == out2['count_pixel_ignored_due_to_below_threshold']
         assert out1['count_pixel_ignored_due_to_above_threshold'] == out2['count_pixel_ignored_due_to_above_threshold']
-        assert out1['count'] == out2['count']
-        assert out1['histogram_0_to_9'] == out2['histogram_0_to_9']
-        assert out1['total_num_photons_above_9'] == out2['total_num_photons_above_9']
-        assert out1['total_num_photons'] == out2['total_num_photons']
-        assert out1['sum'] == out2['sum']
-        assert out1['timeresolved_photon_count_per_roi'] == out2['timeresolved_photon_count_per_roi']
-    
+        
+        np.testing.assert_array_equal(out1['count'], out2['count'])
+        np.testing.assert_array_equal(out1['histogram_0_to_9'], out2['histogram_0_to_9'])
+        assert out1['total_num_photons'] == out2['total_num_photons'] 
+        assert out1['total_num_photons_above_9'] == out2['total_num_photons_above_9'] 
+        np.testing.assert_array_equal(out1['sum'], out2['sum'])
+        np.testing.assert_array_equal(out1['timeresolved_photon_count_per_roi'], out2['timeresolved_photon_count_per_roi'])
+        
+        
     is_xpcs_output_equal(output_reference, output_reference)
 
     
