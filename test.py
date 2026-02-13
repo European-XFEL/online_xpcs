@@ -275,7 +275,9 @@ def test_XPCS():
         assert out1['total_num_photons'] == out2['total_num_photons'] 
         assert out1['total_num_photons_above_9'] == out2['total_num_photons_above_9'] 
         np.testing.assert_array_equal(out1['sum'], out2['sum'])
-        np.testing.assert_array_equal(out1['timeresolved_photon_count_per_roi'], out2['timeresolved_photon_count_per_roi']+1)
+        np.testing.assert_array_equal(out1['timeresolved_photon_count_per_roi'], out2['timeresolved_photon_count_per_roi'])
+        
+
         
         
     is_xpcs_output_equal(output_reference, output_reference)
