@@ -266,23 +266,17 @@ def test_XPCS():
 
     def is_xpcs_output_equal(out1, out2):
         assert out1['count_pixel_ignored_due_to_nans'] == out2['count_pixel_ignored_due_to_nans']
+        assert out1['count_pixel_ignored_due_to_below_threshold'] == out2['count_pixel_ignored_due_to_below_threshold']
+        assert out1['count_pixel_ignored_due_to_above_threshold'] == out2['count_pixel_ignored_due_to_above_threshold']
+        assert out1['count'] == out2['count']
+        assert out1['histogram_0_to_9'] == out2['histogram_0_to_9']
+        assert out1['total_num_photons_above_9'] == out2['total_num_photons_above_9']
+        assert out1['total_num_photons'] == out2['total_num_photons']
+        assert out1['sum'] == out2['sum']
+        assert out1['timeresolved_photon_count_per_roi'] == out2['timeresolved_photon_count_per_roi']
     
     is_xpcs_output_equal(output_reference, output_reference)
 
-    print(f"output from {text}:")
-    print("----------------------")
-    print('count_pixel_ignored_due_to_mask', output_dict['count_pixel_ignored_due_to_mask'] )
-    print('count_pixel_ignored_due_to_nans', output_dict['count_pixel_ignored_due_to_nans'] )
-    print('count_pixel_ignored_due_to_below_threshold', output_dict['count_pixel_ignored_due_to_below_threshold'] )
-    print('count_pixel_ignored_due_to_above_threshold', output_dict['count_pixel_ignored_due_to_above_threshold'] )
-    print('count', output_dict['count'])
-    print('histogram_0_to_9', output_dict['histogram_0_to_9'])
-    print('total_num_pixel_above_9', output_dict['total_num_photons_above_9'])
-    print('total_num_photons', output_dict['total_num_photons'])
-    print("NAN + MIN + MAX + BIN ")
-    print(f"{output_dict['count_pixel_ignored_due_to_nans']} + {output_dict['count_pixel_ignored_due_to_below_threshold']} + {output_dict['count_pixel_ignored_due_to_above_threshold']} + {output_dict['count']} = {output_dict['count_pixel_ignored_due_to_nans'] + output_dict['count_pixel_ignored_due_to_below_threshold'] + output_dict['count_pixel_ignored_due_to_above_threshold'] + np.sum(output_dict['count'])}")
-    print(f"imagedim - previous number = ", imageDimension - (output_dict['count_pixel_ignored_due_to_nans'] + output_dict['count_pixel_ignored_due_to_below_threshold'] + output_dict['count_pixel_ignored_due_to_above_threshold'] + np.sum(output_dict['count'])), "shoule equal masked pixel")
-    print("----------------------------------------")
     
 
 
