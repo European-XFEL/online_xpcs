@@ -4424,7 +4424,6 @@ void computeXPCS_onlinemid(
 
     
     t1 = high_resolution_clock::now(); // timing of the tranposing, photonize, sparsify function    
-
     auto sparseDataShape = tranposePhotonizeSparsify<float>(
         pool, 
         panelData, 
@@ -4448,12 +4447,12 @@ void computeXPCS_onlinemid(
     // we now need to run through it row by row and assemble the sparse data from the blocks
     // and then compute the TTC as we know it.
         
-    constexpr uint16_t INVALID_ROW = 65531;
     constexpr uint16_t INVALID_ROW_NAN = 65535;
     constexpr uint16_t INVALID_ROW_MIN = 65534;
     constexpr uint16_t INVALID_ROW_MAX = 65533;
-    constexpr uint16_t INVALID_MASKED = 65532;
-
+    constexpr uint16_t INVALID_ROW_MASKED = 65532;
+    constexpr uint16_t INVALID_ROW = 65531;
+    
     
     const std::int32_t imageOutDim = (num_lit_frames * (num_lit_frames + 1)) >> 1; // dimension of the TTCF autocorrelation
     const std::int32_t ttc_off_dimension = num_lit_frames * num_lit_frames; // dimension of the TTCF off correlation
@@ -4493,7 +4492,7 @@ void computeXPCS_onlinemid(
 
                 switch (numElements)
                 {
-                case INVALID_MASKED:
+                case INVALID_ROW_MASKED:
                     // std::cout << "INVALID MASKED ROW found  " << rowNr <<  "\n";
                     photonCount[15] += 1;
                     break;
@@ -4662,10 +4661,10 @@ void computeXPCS_onlinemid(
 
                 switch (numElements)
                 {
-                case INVALID_MASKED:
-                    // std::cout << "INVALID MASKED ROW found  " << rowNr <<  "\n";
-                    photonCount[15] += 1;
-                    break;
+                // THIS WILL NEVER HAPPEN because we only run thourfh non masked herecase INVALID_ROW_MASKED:
+                //    // std::cout << "INVALID MASKED ROW found  " << rowNr <<  "\n";
+                //    photonCount[15] += 1;
+                //    break;
                 case INVALID_ROW_NAN:
                     // std::cout << "INVALID NAN ROW found  " << rowNr <<  "\n";
                     photonCount[14] += 1;
