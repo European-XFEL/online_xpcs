@@ -339,11 +339,12 @@ SparseDataShape tranposePhotonizeSparsify(
     //  1 extra for qbin
     //  1 uint16_t for each SlowBlocks that we need to keep track of the number of elements in it.
     //    this uint16_t will be set to 65535 in order to invalidate it
-    constexpr std::uint16_t INVALID_ROW = 65532;
-    constexpr std::uint16_t INVALID_ROW_NAN = 65535;
-    constexpr std::uint16_t INVALID_ROW_MIN = 65534;
-    constexpr std::uint16_t INVALID_ROW_MAX = 65533;
-
+    constexpr uint16_t INVALID_ROW_NAN = 65535;
+    constexpr uint16_t INVALID_ROW_MIN = 65534;
+    constexpr uint16_t INVALID_ROW_MAX = 65533;
+    constexpr uint16_t INVALID_ROW_MASKED = 65532;
+    constexpr uint16_t INVALID_ROW = 65531;
+    
     if (size != fastDim * (1 + numBunches + numSlowBlocks))
     {
         std::cout << "ERROR: memory for sparse data has size " << size << " but " << fastDim * (1 + numBunches + numSlowBlocks) << " is needed!\n";
@@ -382,6 +383,7 @@ SparseDataShape tranposePhotonizeSparsify(
     // std::cout << "step 1\n";
     // tf::Taskflow taskflow;
 
+    std::cout << "transposing...\n";
     // t1 = high_resolution_clock::now();
     // auto sparse_after_transpose = std::unique_ptr<std::uint16_t[]>(new std::uint16_t[32*numPhotonsCount]);
     if (slowDim >= slowBlockSizeDim && fastDim >= fastBlockSizeDim)
@@ -400,42 +402,23 @@ SparseDataShape tranposePhotonizeSparsify(
                         float _halfPhoton = halfPhoton;
                         for (std::size_t slow = 0; slow < slowBlockSizeDim; slow++)
                         {
-                            if (current_lit_frames_num == num_lit_frames)
-                            {
-                                // if(fastBlockNum==0)
-                                // {
-                                //    std::cout << "slow = " << slow << " exceeded num_lit_frames " << num_lit_frames << "\n";
-                                // }
-                                break;
-                            }
-                            if (slow != lit_frames[current_lit_frames_num])
-                            {
-                                // if(fastBlockNum==0)
-                                //{
-
-                                //    std::cout << "slow dim " << slow << " does not match currently lit frame" << lit_frames[current_lit_frames_num] << "\n";
-                                //}
-                                continue;
-                            }
-                            //if (fastBlockNum == 0)
-                            //{
-
-                            //    // std::cout << "slow dim " << slow << " is lit!\n";
-                            //}
                             for (std::size_t fast = 0; fast < fastBlockSizeDim; fast++)
                             {
-
+                                
                                 // if the bin Nr is -2 (pixel is statically masked or not in any q bin, ship)
+                                //  set size of this row to 0;
+                                auto rowStart = (fastBlockPos + fast) * outSlowDim + 1;
+                                auto slowBlockStart = rowStart + slowBlockNum * (numBunches + 1);
+                                
                                 auto binNr = qbin[fastBlockPos + fast];
                                 if (binNr < 0)
                                 {
+
+                                    out_ptr[slowBlockStart] = INVALID_ROW_MASKED;
                                     continue;
                                 }
 
                                 //  only do this for slow==0:
-                                //  set size of this row to 0;
-                                auto rowStart = (fastBlockPos + fast) * outSlowDim + 1;
-                                auto slowBlockStart = rowStart + slowBlockNum * (numBunches + 1);
                                 if (current_lit_frames_num == 0)
                                 {
                                     out_ptr[slowBlockStart] = 0;
@@ -445,6 +428,7 @@ SparseDataShape tranposePhotonizeSparsify(
                                     // invaluid row found
                                     continue;
                                 }
+
                                 // get the value at the given position
                                 T value = in_ptr[fastBlockPos + slowBlockPos * fastDim + fast + slow * fastDim];
 
@@ -452,13 +436,16 @@ SparseDataShape tranposePhotonizeSparsify(
                                 // values that are above positive cutoff (50 or more photons) are treated as NaNs: we invalidate the entire row
 
                                 if constexpr (std::is_same_v<float, T>)
-                                {
+                                {   
+
                                     if (!std::isfinite(value))
                                     {
                                         // invalidate row for this block
+                                        //std::cout << "NAN at row: " << fastBlockPos + slowBlockPos * fastDim + fast + slow * fastDim << "\n";
                                         out_ptr[slowBlockStart] = INVALID_ROW_NAN;
                                         continue;
                                     }
+
                                 }
 
                                 if (value < negativeCutoff)
@@ -495,7 +482,7 @@ SparseDataShape tranposePhotonizeSparsify(
                                             const std::uint16_t pos = static_cast<std::uint16_t>(current_lit_frames_num);
                                             const std::uint16_t bitpackedValues = (uintValue << 9) | (pos);
 
-                                            // std::cout << "ROW " << fastBlockPos + fast << "  COLUMN  " << pos << " value " << uintValue << "\n";
+                                            //std::cout << "ROW " << fastBlockPos + fast << "  COLUMN  " << pos << " value " << value << " -> " <<  uintValue << "\n";
 
                                             // increment the size of the vector and get the size back
                                             std::uint16_t idx = (++out_ptr[slowBlockStart]);
