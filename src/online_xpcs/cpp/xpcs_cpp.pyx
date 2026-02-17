@@ -52,7 +52,7 @@ cpdef doXPCS_onlinemid(
     computeXPCS_onlinemid(
         &panelData[0,0,0], 
         &lit_frames[0],
-        lit_frames.shape[0],
+        lit_frames.size,
         panelData.shape[0], 
         photonEnergy, 
         &qbin[0,0], 

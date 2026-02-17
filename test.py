@@ -284,7 +284,86 @@ def test_XPCS():
         
     is_xpcs_output_equal(output_reference, output_reference)
 
+
+
+def test_XPCS_with_litframes():
+
+
+    timeDim = 20
+    slowScanDim = 512
+    fastScanDim = 128
+    imageDimension = slowScanDim*fastScanDim
+    photonEnergy = 9.0
+
+    # generate test data
+    test_data = generateTestData(timeDim = timeDim, 
+                                 slowScanDim=slowScanDim, 
+                                 fastScanDim=fastScanDim,
+                                 probBelowThreshold=0.005,
+                                 probAboveThreshold=0.005,
+                                 probNans=0.005,
+                                 chanceOfPhotonPerPixel=0.1,
+                                 photonEnergy=photonEnergy,
+                                 sigma=0.16)
+
+    # make ROIs:
+    numRois = 3
+    rois = online_xpcs.generate_example_roi_array(slowScanDim,
+                       fastScanDim,
+                       numRois)
     
+    litframes = np.arange(0, 15, 2, dtype=np.uint32)
+
+
+    print("calling py reference...")
+
+    test_data_reference = test_data.copy()
+    rois_reference = rois.copy()
+    timestamp = time.perf_counter()
+    output_reference = online_xpcs.compute_ttcf_from_non_photonized_data_pythonreference(test_data_reference, photonEnergy, rois_reference, numRois, litframes)
+    timestamp2 = time.perf_counter()
+    print(f"...done {timestamp2-timestamp}")
+    utility_print_xpcs_output(output_reference, 'python xpcs reference', imageDimension)
+
+    print("calling cpp impl...")
+    test_data_online = test_data.copy()
+    rois_online = rois.copy()
+
+    online_xpcs_prepartion = online_xpcs.preparation(timeDim, slowScanDim, fastScanDim, numRois, rois_online)
+    
+    timestamp = time.perf_counter()
+
+    output_online = online_xpcs.allocate_output_memory(numRois, 
+                                    litframes.size)
+
+    timestamp = time.perf_counter()
+
+    output_online = online_xpcs.compute_ttcf_from_non_photonized_float_data(test_data_online, photonEnergy, online_xpcs_prepartion, output_online, litframes, False)
+    output_online = online_xpcs.finalize_output(output_online)
+
+    timestamp2 = time.perf_counter()
+    print(f"...done {timestamp2-timestamp}")
+    
+
+    def is_xpcs_output_equal(out1, out2):
+        assert out1['count_pixel_ignored_due_to_nans'] == out2['count_pixel_ignored_due_to_nans']
+        assert out1['count_pixel_ignored_due_to_below_threshold'] == out2['count_pixel_ignored_due_to_below_threshold']
+        assert out1['count_pixel_ignored_due_to_above_threshold'] == out2['count_pixel_ignored_due_to_above_threshold']
+        
+        np.testing.assert_array_equal(out1['count'], out2['count'])
+
+        np.testing.assert_array_equal(out1['histogram_0_to_9'], out2['histogram_0_to_9'])
+        assert out1['total_num_photons'] == out2['total_num_photons'] 
+        assert out1['total_num_photons_above_9'] == out2['total_num_photons_above_9'] 
+        np.testing.assert_array_equal(out1['sum'], out2['sum'])
+        np.testing.assert_array_equal(out1['timeresolved_photon_count_per_roi'], out2['timeresolved_photon_count_per_roi'])
+        
+
+        
+        
+    is_xpcs_output_equal(output_reference, output_reference)
+
+
 
 
     #assert func(3) == 5
