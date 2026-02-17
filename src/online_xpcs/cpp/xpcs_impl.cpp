@@ -71,9 +71,12 @@ void computeXPCS_onlinemid(
     // threadpool
     
     // static tf::Executor executor(32); // can be changed
+    std::cout << "threadpool...\n";
+    
     static task_thread_pool::task_thread_pool pool{32};
 
-    
+    std::cout << "transposing...\n";
+
     t1 = high_resolution_clock::now(); // timing of the tranposing, photonize, sparsify function    
     auto sparseDataShape = tranposePhotonizeSparsify<float>(
         pool, 
@@ -449,6 +452,8 @@ void computeXPCS_onlinemid(
 
     pool.wait_for_tasks();
     
+    std::cout << "threadpool...finished TTCF\n";
+    
     // sum up photon count
     for (std::size_t binNr = 0; binNr< numBins; binNr++)
     {
@@ -459,9 +464,13 @@ void computeXPCS_onlinemid(
         }
     }
     
+    std::cout << "threadpool...finished summing photon count\n";
     
     t2 = high_resolution_clock::now();
     timing[2] = static_cast<float>(duration_cast<microseconds>(t2 - t1).count());
+
+    std::cout << "all done \n";
+    
 }
 
 
