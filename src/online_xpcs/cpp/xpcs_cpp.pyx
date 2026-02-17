@@ -33,7 +33,6 @@ cpdef hello_world_cython():
 cpdef doXPCS_onlinemid(
     np.ndarray[np.float32_t, ndim=3] panelData, 
     np.ndarray[np.uint32_t, ndim=1] lit_frames,
-    int num_lit_frames,
     float photonEnergy, 
     np.ndarray[np.int8_t, ndim=2] qbin, 
     np.ndarray[np.uint32_t, ndim=2] qbin_lists,  # dim  numBins x 512*128+1
@@ -53,7 +52,7 @@ cpdef doXPCS_onlinemid(
     computeXPCS_onlinemid(
         &panelData[0,0,0], 
         &lit_frames[0],
-        num_lit_frames,
+        lit_frames.shape[0],
         panelData.shape[0], 
         photonEnergy, 
         &qbin[0,0], 

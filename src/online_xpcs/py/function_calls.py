@@ -197,7 +197,6 @@ def compute_ttcf_from_non_photonized_float_data( \
     doXPCS_onlinemid(
         data, 
         lit_frames,
-        data.shape[0],
         photonEnergy, 
         online_xpcs_preparation['qMask'], 
         online_xpcs_preparation['qBinAsList'],

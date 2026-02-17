@@ -258,7 +258,7 @@ def test_XPCS():
 
     timestamp = time.perf_counter()
 
-    litframes = np.arange(timeDim)
+    litframes = np.arange(timeDim, dtype=np.uint32)
     output_online = online_xpcs.compute_ttcf_from_non_photonized_float_data(test_data_online, photonEnergy, online_xpcs_prepartion, output_online, litframes, False)
     output_online = online_xpcs.finalize_output(output_online)
 
