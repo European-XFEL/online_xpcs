@@ -104,26 +104,6 @@ def generateTestData(timeDim=350,
 
     return data.astype(np.float32)
 
-def generate_roi_array(slowScanDim, fastScanDim,numRois):
-    rois=np.zeros(shape=(slowScanDim, fastScanDim), dtype=np.int8)
-
-    biggerDim = max(slowScanDim, fastScanDim)
-    annulus_width = biggerDim / (numRois + 1)
-    for ss_idx in range(slowScanDim):
-        for fs_idx in range(fastScanDim):
-            distance_from_origin = math.sqrt(ss_idx*ss_idx + fs_idx*fs_idx)
-            annulus_num = int(
-                math.floor((distance_from_origin - 0.5*annulus_width)
-                           /annulus_width))
-            if annulus_num < 0 or annulus_num>=numRois:
-                rois[ss_idx,fs_idx] = -1
-            else:
-                rois[ss_idx,fs_idx] = annulus_num
-
-    return rois    
-
-
-
 
 def utility_print_xpcs_output(output_dict, text, imageDimension):
     print(f"output from {text}:")
@@ -172,7 +152,7 @@ def hello_world():
 
     # make ROIs:
     numRois = 3
-    rois = generate_roi_array(slowScanDim,
+    rois = online_xpcs.generate_example_roi_array(slowScanDim,
                        fastScanDim,
                        numRois)
     
@@ -195,13 +175,26 @@ def hello_world():
     utility_print_xpcs_output(output_reference, 'python xpcs reference', imageDimension)
 
     print("calling cpp impl...")
+
     test_data_online = test_data.copy()
     rois_online = rois.copy()
-    rois_list = online_xpcs.qMaskToqList(rois_online, numRois)
+    online_xpcs_prepartion = online_xpcs.preparation(timeDim, slowScanDim, fastScanDim, numRois, rois_online)
+    
     timestamp = time.perf_counter()
 
+    output_online = online_xpcs.allocate_output_memory(numRois, 
+                                    timeDim)
 
-    output_online = online_xpcs.compute_ttcf_from_non_photonized_float_data(test_data_online, photonEnergy, rois_online, rois_list, numRois)
+    meta_info = online_xpcs.compute_ttcf_from_non_photonized_float_data(
+        test_data_online,
+        photonEnergy, 
+        online_xpcs_prepartion,
+        output_online,
+        np.arange(timeDim).astype(np.uint32),
+        False) 
+
+    output_online = online_xpcs.finalize_output(output_online)
+        
     timestamp2 = time.perf_counter()
     print(f"...done {timestamp2-timestamp}")
     
@@ -239,7 +232,7 @@ def test_XPCS():
 
     # make ROIs:
     numRois = 3
-    rois = generate_roi_array(slowScanDim,
+    rois = online_xpcs.generate_example_roi_array(slowScanDim,
                        fastScanDim,
                        numRois)
     
@@ -255,11 +248,20 @@ def test_XPCS():
     print("calling cpp impl...")
     test_data_online = test_data.copy()
     rois_online = rois.copy()
-    rois_list = online_xpcs.qMaskToqList(rois_online, numRois)
+
+    online_xpcs_prepartion = online_xpcs.preparation(timeDim, slowScanDim, fastScanDim, numRois, rois_online)
+    
     timestamp = time.perf_counter()
 
+    output_online = online_xpcs.allocate_output_memory(numRois, 
+                                    timeDim)
 
-    output_online = online_xpcs.compute_ttcf_from_non_photonized_float_data(test_data_online, photonEnergy, rois_online, rois_list, numRois)
+    timestamp = time.perf_counter()
+
+    litframes = np.arange(timeDim)
+    output_online = online_xpcs.compute_ttcf_from_non_photonized_float_data(test_data_online, photonEnergy, online_xpcs_preparation, output_online, litframes, False)
+    output_online = online_xpcs.finalize_output(output_online)
+
     timestamp2 = time.perf_counter()
     print(f"...done {timestamp2-timestamp}")
     

@@ -2,7 +2,7 @@ import numpy as np
 import math 
 
 from online_xpcs.online_xpcs.cpp_kernels import doXPCS_onlinemid
-
+import time
 from online_xpcs.py.preparation import qMaskToqList
 def is_data_valid(data, npDataType):
     '''
@@ -143,19 +143,19 @@ def compute_ttcf_from_non_photonized_data_pythonreference(data,
     return output
 
 
-
+    
 
     
-def compute_ttcf_from_non_photonized_float_data(data,
-                                  photonEnergy,
-                                  qbinMask,
-                                  qBinList,
-                                  numqBins,
-                                  datamemoryfromotherdata=None,
-                                  datamemoryforthisdata=None,
-                                  docorrelationwithpreviousdata=None,
-                                  lit_frames=None,):
-    '''
+def compute_ttcf_from_non_photonized_float_data( \
+        data,
+        photonEnergy,
+        online_xpcs_preparation,
+        output,
+        lit_frames,
+        doCrossCorrelation=False
+        ):
+    '''   
+     
     this function computes the ttcf and photon count 
     statistics from 0 to 3 photons for each bunch and 
     each time_dimension
@@ -180,120 +180,56 @@ def compute_ttcf_from_non_photonized_float_data(data,
     output['total_num_photons_above_9'] = np.sum(reshaped_data[:,any_roi_mask]>9)
     output['total_num_photons'] = np.sum(reshaped_data[:,any_roi_mask])
     '''
-    (_,slowScanDimension,fastScanDimension) = data.shape
-    imageDimension = slowScanDimension*fastScanDimension
+    #(_,slowScanDimension,fastScanDimension) = data.shape
+    #imageDimension = slowScanDimension*fastScanDimension
 
     if (data.dtype != np.float32):
         print("Warning in onlinexpcs: detector data must be of type np.float32 and not {data.dtype}")
         print("casting to float! dont make me do that please... it takes time.")
         data = data.astype(np.float32)
 
-    if lit_frames is None:
-        lit_frames = np.arange(data.shape[0], dtype=np.uint32)
-
-        timeDimension = lit_frames.size
-    else:
-        timeDimension = data.shape[0]
-
-    # allocate memory
-    output = dict()     
-    output['OffCorrelationValid_TODO'] = False # initialize this value to true, this will be set to False, if not all data provided computes the off correlation
-    # memory for the TTCF data. the TTCF is symmetric thus we only store the off diagonal data to save memory and bandwidth.
-    output['TTCF_packed']       = np.zeros(shape=(numqBins,int(timeDimension*(timeDimension+1)*0.5)), dtype=np.uint32)
-    # memory for the sum of photons pr bin and bunch
-    output['sum']                = np.zeros(shape=(numqBins,timeDimension),dtype=np.uint32)
-    # memory for counting how many pixel we have per bin
-    output['count']               = np.zeros(shape=(numqBins,),dtype=np.uint32)
-    # memory for the TTCF off correlation
-    output['TTCF_cross']             = np.zeros(shape=(numqBins,timeDimension,timeDimension), dtype=np.uint32)
-    # memory for he sum of photons pr bin and bunch in the off correlation
-    output['sum_cross']               = np.zeros(shape=(numqBins,timeDimension), dtype=np.uint32)
-    # count [ (#1 #2 #3 #total ] number of photons for each bin and bunch
-    output['timeresolved_photon_count_per_roi']  = np.zeros(shape=(numqBins,timeDimension,4), dtype=np.uint32)  
-    photonHist = np.zeros(shape=(16,)).astype(np.uint32) 
+    current_memory, previous_memory = \
+        online_xpcs_preparation \
+            ['pre_allocated_memory'].get_current_and_prev_to_read_and_write()
+        
     timing = np.zeros(shape=(3,)).astype(np.float32)
         
-    
-    numSlowBlocks = 2  # wtf, rthis should actually just be one!
-    sparseMemSize = int(imageDimension * (1 + timeDimension + numSlowBlocks))
-    mem_TODO = [np.zeros(shape=(sparseMemSize,)).astype(np.uint16),
-                np.zeros(shape=(sparseMemSize,)).astype(np.uint16)]
-        
-
-    
-    # add module specific output:
-    # initialze photon Historgram data
-    photonHist = np.zeros(shape=(16,)).astype(np.uint32) 
-    timing = np.zeros(shape=(3,)).astype(np.float32)
-    #will contain the photon count historgram:
-    # photonHist[0, 1, 2, ... size-6] = number of mem cells with 0, 1, 2, ..., size-6 photons
-    # photonHist[size-5] = number of mem cells with photon count between  size-5  and 50
-    # photonHist[size-4] = number of photons counted
-    # photonHist[size-3] = number of entire pixel mem cell rows that are excluded due to photon count above 50 (these are excluded from ttc)
-    # photonHist[size-2] = number of entire pixel mem cell rows that are excluded due to photon count below -1 (these are excluded from ttc)
-    # photonHist[size-1] = number of entire pixel mem cell rows that are excluded due to nans                  (these are excluded from ttc)
-    ##############
-    # compute the TTC parts, TTC_on, s_on, count as in fastXPCS package 
-    # used donw the doXPCS_* function 
-    # output['TTC_on'], output['s_on'], output['count']
-    #start = time.time()
-        
-        #print(data.dtype)
-        
-        
-    print("DEBUG DOING ONLINE MID")
     doXPCS_onlinemid(
         data, 
         lit_frames,
-        lit_frames.size,
+        data.shape[0],
         photonEnergy, 
-        qbinMask, 
-        qBinList,
+        online_xpcs_preparation['qMask'], 
+        online_xpcs_preparation['qBinAsList'],
         output['TTCF_packed'], 
         output['sum'], 
         output['count'],
-        photonHist,
+        output['photonHist'],
         output['timeresolved_photon_count_per_roi'],
-        mem_TODO[0],
-        output['OffCorrelationValid_TODO'],
-        mem_TODO[1],
-        mem_TODO[1].size,
+        current_memory,
+        doCrossCorrelation,
+        previous_memory,
+        previous_memory.size,
         output['TTCF_cross'],
         output['sum_cross'],
         timing)
-    print("DEBUG DOING ONLINE MID END")
-    
-    output['histogram_0_to_9'] = photonHist[:10]
-    output['total_num_photons_above_9'] = photonHist[10]
-    output['total_num_photons'] = photonHist[11]
-    output['count_pixel_ignored_due_to_mask'] = photonHist[15]
-    output['count_pixel_ignored_due_to_nans'] = photonHist[14]
-    output['count_pixel_ignored_due_to_below_threshold'] = photonHist[13]
-    output['count_pixel_ignored_due_to_above_threshold'] = photonHist[12]
-    
+       
     
     return output
    
 
+def finalize_output(output):
+    
+    output['histogram_0_to_9'] = output['photonHist'][:10]
+    output['total_num_photons_above_9'] = output['photonHist'][10]
+    output['total_num_photons'] = output['photonHist'][11]
+    output['count_pixel_ignored_due_to_mask'] = output['photonHist'][15]
+    output['count_pixel_ignored_due_to_nans'] = output['photonHist'][14]
+    output['count_pixel_ignored_due_to_below_threshold'] = output['photonHist'][13]
+    output['count_pixel_ignored_due_to_above_threshold'] = output['photonHist'][12]
 
-
-def compute_xpcs_from_non_photonized_float_detector_data(
-        data,
-        litFrames,
-        qBinMask, 
-        numBins,
-        photonEnergy,
-        numberOfQBins,
-        ):
-    '''
-    '''
-
-    data = 0
-
-    return None
-
-
-    xpcs_output_dict = dict()     
+    return output
+    
 
     
 
