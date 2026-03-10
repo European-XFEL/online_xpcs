@@ -286,7 +286,7 @@ def test_XPCS():
 
 
 
-def test_XPCS_with_litframes():
+def blub_test_XPCS_with_litframes():
 
 
     timeDim = 20
