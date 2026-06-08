@@ -37,6 +37,14 @@ void computeXPCS_onlinemid(
     unsigned int *s_off_out,
     float *timing);
 
+void compute_g2_halves(
+    float* ttc, 
+    short numBins, 
+    short numBunches, 
+    std::int32_t* litFrames, 
+    float* g2_out, 
+    float* g2_out_first_half,  
+    float* g2_out_second_half);
 
 struct SparseDataShape
 {
@@ -261,6 +269,16 @@ SparseDataShape tranposePhotonizeSparsify(
                         float _halfPhoton = halfPhoton;
                         for (std::size_t slow = 0; slow < slowBlockSizeDim; slow++)
                         {
+                            if (current_lit_frames_num == num_lit_frames-1)
+                            {
+                                break;
+                            }
+                            if (slow != lit_frames[current_lit_frames_num])
+                            {
+                                std::cout << "slow " << slow << " is not equal " << lit_frames[current_lit_frames_num] << "\n";
+                                continue;
+                            }
+                            
                             for (std::size_t fast = 0; fast < fastBlockSizeDim; fast++)
                             {
                                 

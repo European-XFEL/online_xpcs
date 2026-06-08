@@ -71,11 +71,12 @@ void computeXPCS_onlinemid(
     // threadpool
     
     // static tf::Executor executor(32); // can be changed
-    std::cout << "threadpool...\n";
+    static const unsigned int numHardwareThreads = std::thread::hardware_concurrency();
+    std::cout << "threadpool with " << numHardwareThreads << " threads\n.";
     
-    static task_thread_pool::task_thread_pool pool{32};
-
-    std::cout << "transposing...\n";
+    static task_thread_pool::task_thread_pool pool{numHardwareThreads};
+    
+    //std::cout << "transposing...\n";
 
     t1 = high_resolution_clock::now(); // timing of the tranposing, photonize, sparsify function    
     auto sparseDataShape = tranposePhotonizeSparsify<float>(
@@ -97,12 +98,13 @@ void computeXPCS_onlinemid(
 
     // memoryForSparse now contains the sparsefied data
 
-     // we now have a bit packet array  sparse_after_transpose
+    // we now have a bit packet array  sparse_after_transpose
     // we now need to run through it row by row and assemble the sparse data from the blocks
     // and then compute the TTC as we know it.
         
     constexpr uint16_t INVALID_ROW_NAN = 65535;
-    constexpr uint16_t INVALID_ROW_MIN = 65534;
+    constexpr uint16_t INVALID_ROW_MIN = 65534;// memoryForSparse now contains the sparsefied data
+
     constexpr uint16_t INVALID_ROW_MAX = 65533;
     constexpr uint16_t INVALID_ROW_MASKED = 65532;
     constexpr uint16_t INVALID_ROW = 65531;
@@ -111,6 +113,7 @@ void computeXPCS_onlinemid(
     const std::int32_t imageOutDim = (num_lit_frames * (num_lit_frames + 1)) >> 1; // dimension of the TTCF autocorrelation
     const std::int32_t ttc_off_dimension = num_lit_frames * num_lit_frames; // dimension of the TTCF off correlation
 
+    std::cout << "cpp num_lit_frames " << num_lit_frames << "\n";
     t1 = high_resolution_clock::now();
 
     // divide row nr up by bin!
@@ -211,9 +214,10 @@ void computeXPCS_onlinemid(
         // we are about to do a correlation! increase the counter for the corresponding bin!
         count_out[binNr] += 1;
 
-    
+        //std::cout << "rowData.size() " << rowData.size() << "\n";
         for (auto countY = 0; countY < rowData.size(); countY++)
         {
+            
             // get the index
             auto iy = rowData[countY] & 511; // 0b0000'0001'1111'1111;
             // get the value
@@ -223,7 +227,7 @@ void computeXPCS_onlinemid(
             // photon statistics
             if (valueY < 10)
             {
-                if (valueY < 4)
+                if (valueY < 4) // only valueY = 1, 2 or 3
                 {
                     PhotonCountPerBunchPerQbin[joPhotonCountIndex + valueY] += 1;
                 }
@@ -236,7 +240,8 @@ void computeXPCS_onlinemid(
             photonCount[11] += valueY;
             // add the number of photons
             PhotonCountPerBunchPerQbin[joPhotonCountIndex + 0] += valueY;
-
+            
+            
             // offset due to mem saving:
             auto offset = (iy * (iy + 1)) >> 1;
 
@@ -253,7 +258,8 @@ void computeXPCS_onlinemid(
 
                 ttc_out[(ix + num_lit_frames * iy - offset) + imageOutDim * binNr] += valueX * valueY;
             }
-
+            
+            
             // OFF CORRELATION:
             if (doOffCorrelation)
             {
@@ -273,22 +279,25 @@ void computeXPCS_onlinemid(
                     ttc_off_out[(ix + num_lit_frames * iy) + ttc_off_dimension * binNr] += valueX * valueY;
                 }
             }
+            
         }
+
         photonCount[0] += num_lit_frames - rowData.size();
         }
+
     };
     for (std::size_t binNr = 0; binNr< numBins; binNr++)
     {
         auto this_photon_count = photonCountPerBin.get() + binNr*photonCountSize;
-        //pool.submit_detach(   
-        //    do_ttcf_for_bin,
-        //    binNr, 
-        //    this_photon_count);
+        pool.submit_detach(   
+            do_ttcf_for_bin,
+            binNr, 
+            this_photon_count);
     }
 
     pool.wait_for_tasks();
     
-    std::cout << "threadpool...finished TTCF\n";
+    //std::cout << "threadpool...finished TTCF\n";
     
     // sum up photon count
     for (std::size_t binNr = 0; binNr< numBins; binNr++)
@@ -300,13 +309,135 @@ void computeXPCS_onlinemid(
         }
     }
     
-    std::cout << "threadpool...finished summing photon count\n";
+    //std::cout << "threadpool...finished summing photon count\n";
     
     t2 = high_resolution_clock::now();
-    timing[2] = static_cast<float>(duration_cast<microseconds>(t2 - t1).count());
+    timing[1] = static_cast<float>(duration_cast<microseconds>(t2 - t1).count());
 
-    std::cout << "all done \n";
+    //std::cout << "all done \n";
     
+}
+
+
+void compute_g2_halves(float* ttc, short numBins, short numBunches, std::int32_t* litFrames, float* g2_out, float* g2_out_first_half,  float* g2_out_second_half)
+{
+    static task_thread_pool::task_thread_pool pool{32};
+
+    //std::cout << "c++ liframes ";
+    //for (int i = 0; i<numBunches; i++)
+    //{
+    //    std::cout << " " << litFrames[i];
+    //}
+    //std::cout << "\n";
+    const auto num_rows_to_read = static_cast<int>(std::floor(static_cast<float>(numBunches)*0.5f));
+
+    const auto numBunches_out = litFrames[numBunches-1]+1;
+    
+    //std::cout << "C++ numbunches " << numBunches << "\n";
+    //std::cout << "C++ numbunches out " << numBunches_out << "\n";
+//
+    //std::cout << "C++ numbins " << numBins << "\n";
+
+
+    for (short numBin = 0; numBin < numBins; ++numBin)
+    {
+        pool.submit_detach(
+            [=]()
+            {
+                // input
+                float *thisBinData = ttc + numBunches * numBunches * numBin;
+                
+                // output addresses
+                float *thisBinG2 = g2_out + (numBunches_out - 1) * numBin;
+                float *thisBinG2_first = g2_out_first_half + (numBunches_out - 1) * numBin;
+                float *thisBinG2_second = g2_out_second_half + (numBunches_out - 1) * numBin;
+                
+                std::vector<std::int16_t> count(numBunches_out - 1, 0);
+                std::vector<std::int16_t> count_first_half(numBunches_out - 1, 0);
+                std::vector<std::int16_t> count_second_half(numBunches_out - 1, 0);
+                std::vector<float> sum(numBunches_out - 1, 0.0f);
+                std::vector<float> sum_first_half(numBunches_out - 1, 0.0f);
+                std::vector<float> sum_second_half(numBunches_out - 1, 0.0f);
+
+                for (auto row = 0; row < numBunches - 1; ++row)
+                {
+                    for (auto diag = 0; diag < numBunches - 1 - row; ++diag)
+                    {
+                        auto pos = (numBunches * row) + row + 1 + diag;
+                        auto valuePtr = thisBinData + pos;
+                        float value = *valuePtr;
+                        if (!std::isfinite(value))
+                        {
+                            continue;
+                        }
+                        const auto litFrames_idx_larger = litFrames[row + 1 + diag];
+                        const auto litFrames_idx_smaller = litFrames[row];
+                        const auto g2_idx = litFrames_idx_larger-litFrames_idx_smaller-1;
+                        
+                        //if (numBin == 2)
+                        //{
+                        //    std::cout << "value: (r,d)=(" << row << "," << diag << ") value:" << value << " diag idx " << g2_idx << "\n";
+                        //}
+                        
+
+                        count[g2_idx] += 1;
+                        sum[g2_idx] += value;
+                        if ((row < num_rows_to_read) && (diag < numBunches - 1 - 2*row))
+                        {
+                            count_first_half[g2_idx] += 1;
+                            sum_first_half[g2_idx] += value;
+                        }
+                        else
+                        {
+                            count_second_half[g2_idx] += 1;
+                            sum_second_half[g2_idx] += value;
+                        }
+
+                    }
+                }
+
+                for (auto idx = 0; idx < numBunches_out - 1; ++idx)
+                {
+                    auto this_count = count[idx];
+                    
+                    if (this_count == 0)
+                    {
+                        thisBinG2[idx] = INFINITY;
+                        continue;
+                    }
+
+                    
+                    thisBinG2[idx] = sum[idx] / static_cast<float>(this_count);
+
+                    
+                }
+
+                for (auto idx = 0; idx < numBunches_out - 1; ++idx)
+                {
+                    auto this_count = count_first_half[idx];
+                    if (this_count == 0)
+                    {
+                        thisBinG2_first[idx] = INFINITY;
+                        continue;
+                    }
+                    thisBinG2_first[idx] = sum_first_half[idx] / static_cast<float>(this_count);
+                }
+
+                for (auto idx = 0; idx < numBunches_out - 1; ++idx)
+                {
+                    auto this_count = count_second_half[idx];
+                    if (this_count == 0)
+                    {
+                        thisBinG2_second[idx] = INFINITY;
+                        continue;
+                    }
+                    thisBinG2_second[idx] = sum_second_half[idx] / static_cast<float>(this_count);
+                }
+            });
+    }
+
+
+    pool.wait_for_tasks();
 }
 
 

@@ -72,18 +72,59 @@ def preparation( \
 def allocate_output_memory(numqBins, timeDimension):
 
     output = dict()     
-    # memory for the TTCF data. the TTCF is symmetric thus we only store the off diagonal data to save memory and bandwidth.
-    output['TTCF_packed'] = np.zeros(shape=(numqBins,int(timeDimension*(timeDimension+1)*0.5)), dtype=np.uint32)
+    
+    # memory for the TTCF data. 
+    # the TTCF is symmetric thus we only store the off diagonal 
+    # data to save memory and bandwidth.
+    # TODO, ONLY COMPUTE OFF DIAGONAL, NOT THE DIAGONAL
+    output['TTCF_packed'] = \
+        np.zeros(
+            shape=(
+                numqBins,
+                int(timeDimension*(timeDimension+1)*0.5)), 
+            dtype=np.uint32)
+    
     # memory for the sum of photons pr bin and bunch
-    output['sum']                = np.zeros(shape=(numqBins,timeDimension),dtype=np.uint32)
+    output['sum'] = \
+        np.zeros(
+            shape=(
+                numqBins,
+                timeDimension),
+            dtype=np.uint32)
+    
     # memory for counting how many pixel we have per bin
-    output['count']               = np.zeros(shape=(numqBins,),dtype=np.uint32)
+    output['count'] = \
+        np.zeros(
+            shape=(
+                numqBins,),
+            dtype=np.uint32)
+    
     # memory for the TTCF off correlation
-    output['TTCF_cross']             = np.zeros(shape=(numqBins,timeDimension,timeDimension), dtype=np.uint32)
+    output['TTCF_cross'] = \
+        np.zeros(
+            shape=(
+                numqBins,
+                timeDimension,
+                timeDimension),
+            dtype=np.uint32)
+    
     # memory for he sum of photons pr bin and bunch in the off correlation
-    output['sum_cross']               = np.zeros(shape=(numqBins,timeDimension), dtype=np.uint32)
+    output['sum_cross'] = \
+        np.zeros(
+            shape=(
+                numqBins,
+                timeDimension), 
+            dtype=np.uint32)
+    
     # count [ (#1 #2 #3 #total ] number of photons for each bin and bunch
-    output['timeresolved_photon_count_per_roi']  = np.zeros(shape=(numqBins,timeDimension,4), dtype=np.uint32)  
+    output['timeresolved_photon_count_per_roi'] = \
+        np.zeros(
+            shape=(
+                numqBins,
+                timeDimension,
+                4), 
+                dtype=np.uint32)  
+    
     output['photonHist'] = np.zeros(shape=(16,)).astype(np.uint32)
 
     return output

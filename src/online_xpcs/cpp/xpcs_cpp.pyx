@@ -11,6 +11,8 @@ cdef extern from "<stdint.h>":
     ctypedef unsigned char uint8_t
     ctypedef unsigned short uint16_t
     ctypedef signed short int16_t
+    ctypedef signed int int32_t
+    ctypedef unsigned int uint32_t
     ctypedef signed long int int64_t
     ctypedef unsigned long long uint64_t
     
@@ -21,6 +23,7 @@ cdef extern from "numpy/arrayobject.h":
 cdef extern from "xpcs_impl.h":
     void computeXPCS_onlinemid(float*&, unsigned int*&, int, short&, float&, int8_t*&, unsigned int*&, int8_t&, unsigned int*&, unsigned int*&, unsigned int*&, unsigned int*&, unsigned int*&, short&, uint16_t*&, bool&, uint16_t*&, int&, unsigned int*&, unsigned int*&, float*&)
     void hello_world_cpp()
+    void compute_g2_halves(float*&, short&, short&, int32_t*&, float*&, float*&, float*&)
     
 
 
@@ -49,6 +52,7 @@ cpdef doXPCS_onlinemid(
     np.ndarray[np.uint32_t, ndim=2] out_off_s,
     np.ndarray[np.float32_t, ndim=1] timing):
     
+    print("calling online mid")
     computeXPCS_onlinemid(
         &panelData[0,0,0], 
         &lit_frames[0],
@@ -71,6 +75,23 @@ cpdef doXPCS_onlinemid(
         &out_off_ttc[0,0,0], 
         &out_off_s[0,0],
         &timing[0])
-
+    print("calling online mid ended")
     return 0
 
+cpdef doG2_halves(
+    np.ndarray[np.float32_t, ndim=3] ttc,
+    np.ndarray[np.int32_t, ndim=1] normalized_litframes,
+    np.ndarray[np.float32_t, ndim=2] g2,
+    np.ndarray[np.float32_t, ndim=2] g2_first_half,
+    np.ndarray[np.float32_t, ndim=2] g2_second_half):
+    
+    compute_g2_halves(
+        &ttc[0,0,0], # two time correlation
+        ttc.shape[0], # numBins
+        ttc.shape[1], # numBunches
+        &normalized_litframes[0], # lit frames e.g. [0, 1, 3, 4] # always starts at 0, always minstep = 1 of size numBunches
+        &g2[0,0],
+        &g2_first_half[0,0],
+        &g2_second_half[0,0]) 
+    
+    return 0
