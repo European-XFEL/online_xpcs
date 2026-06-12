@@ -1,7 +1,7 @@
 import numpy as np
 import math
 
-def generateTestData(timeDim=350, 
+def generateTestData(timeDim=352, 
                        slowScanDim=512, 
                        fastScanDim=128, 
                        chanceOfPhotonPerPixel=0.02, 

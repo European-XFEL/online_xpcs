@@ -247,10 +247,8 @@ SparseDataShape tranposePhotonizeSparsify(
     std::size_t fastBlockNum = 0;
     std::size_t slowBlockNum = 0;
 
-    // std::cout << "step 1\n";
-    // tf::Taskflow taskflow;
-
-    std::cout << "transposing...\n";
+    
+    
     // t1 = high_resolution_clock::now();
     // auto sparse_after_transpose = std::unique_ptr<std::uint16_t[]>(new std::uint16_t[32*numPhotonsCount]);
     if (slowDim >= slowBlockSizeDim && fastDim >= fastBlockSizeDim)
@@ -269,13 +267,13 @@ SparseDataShape tranposePhotonizeSparsify(
                         float _halfPhoton = halfPhoton;
                         for (std::size_t slow = 0; slow < slowBlockSizeDim; slow++)
                         {
-                            if (current_lit_frames_num == num_lit_frames-1)
+                            if (current_lit_frames_num == num_lit_frames)
                             {
                                 break;
                             }
                             if (slow != lit_frames[current_lit_frames_num])
                             {
-                                std::cout << "slow " << slow << " is not equal " << lit_frames[current_lit_frames_num] << "\n";
+                                //std::cout << "slow " << slow << " is not equal " << lit_frames[current_lit_frames_num] << "\n";
                                 continue;
                             }
                             

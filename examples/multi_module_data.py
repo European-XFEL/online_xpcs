@@ -1,6 +1,6 @@
 import online_xpcs.utilities.test_and_example as example_xpcs
 import online_xpcs
-
+import time
 import numpy as np
 
 ###################################
@@ -24,21 +24,28 @@ import numpy as np
 
 # 4 unique identifiers of the modules, here strings
 # we will use them as as dictionary keys momentarily
-agipd_module_names_Q1 = ('Q1M1',) #, 'Q1M2', 'Q1M3', 'Q1M4')
-agipd_module_names_Q2 = ('Q2M1',) #, 'Q2M2', 'Q2M3', 'Q2M4')
+agipd_module_names_Q1 = ('Q1M1', 'Q1M2', 'Q1M3', 'Q1M4')
+agipd_module_names_Q2 = ('Q2M1', 'Q2M2', 'Q2M3', 'Q2M4')
                       
 # the agipd can take up to 352 images with e.g. 220 ns spacing
-timeDimension = 352  
+# lets take 96 here.
+timeDimension = 352
 # the pixel dimensions are
 slowScanDim = 512
 fastScanDim = 128
 
-#lit_frames = np.arange(16, 352, 2, dtype=np.uint32)
-lit_frames = np.arange(16, dtype=np.uint32)
+# lets assume the xray is set up to run at a repetition rate, e.g. bunch spacing that makes
+# every second memory cell of the detector contain diffraction data, every other is essentially 
+# just a dark, and we dont want to include that in the data analysis
+lit_frames = np.arange(1,timeDimension,2, dtype=np.uint32)
+index_of_bad_memory_cell_of_detector = np.where(lit_frames == 31)[0]
+# we know that memory cell at index 31 is bad, so, we remove that from the
+# list of lit frames that we want to use
+lit_frames = np.delete(lit_frames,index_of_bad_memory_cell_of_detector)
+print('lit_frames', lit_frames)
 
 # lets generate data with this photon energy
 photonEnergy = 9.2 
-
 
 def generateTestDataForUniqueIds(
         uniqueStrIds, 
@@ -67,7 +74,6 @@ def generateTestDataForUniqueIds(
                 slowScanDim=slowScanDim,
                 fastScanDim=fastScanDim,
                 photonEnergy=photonEnergy)
-        print("test data", np.unique_counts(generatedData))    
         testData[unique_id] = generatedData
             
 
@@ -76,19 +82,30 @@ def generateTestDataForUniqueIds(
     
     return testData
 
-test_data_Q1 = generateTestDataForUniqueIds(
-    agipd_module_names_Q1,
-    timeDimension,
-    slowScanDim,
-    fastScanDim,
-    photonEnergy)
+timeseries_test_data_Q1 = dict()
+timeseries_test_data_Q2 = dict()
 
-test_data_Q2 = generateTestDataForUniqueIds(
-    agipd_module_names_Q2,
-    timeDimension,
-    slowScanDim,
-    fastScanDim,
-    photonEnergy)
+random_timestamp = 1221874
+
+timestamps = range(random_timestamp, random_timestamp+5)
+print("timestamps: ", timestamps)
+for timestamp in timestamps:
+
+    timeseries_test_data_Q1[timestamp]\
+        = generateTestDataForUniqueIds(
+            agipd_module_names_Q1,
+            timeDimension,
+            slowScanDim,
+            fastScanDim,
+            photonEnergy)
+
+    timeseries_test_data_Q2[timestamp]\
+        = generateTestDataForUniqueIds(
+            agipd_module_names_Q2,
+            timeDimension,
+            slowScanDim,
+            fastScanDim,
+            photonEnergy)
 
 #################
 ### STEP 0.B)  
@@ -141,9 +158,7 @@ for key, roi in ROIs_Q1.items():
 
 
 preparation_Q1 = dict()
-
 for unique_id in agipd_module_names_Q1:
-    print("unique ud", unique_id)
     preparation_Q1[unique_id] = \
         online_xpcs.preparation( \
             timeDimension,
@@ -153,7 +168,6 @@ for unique_id in agipd_module_names_Q1:
             ROIs_Q1[unique_id])
 
 preparation_Q2 = dict()
-
 for unique_id in agipd_module_names_Q2:
     preparation_Q2[unique_id] = \
         online_xpcs.preparation( \
@@ -168,74 +182,161 @@ for unique_id in agipd_module_names_Q2:
 #############################
 ### STEP 2) Process data:
 # 
+output_per_timestamp = dict()
 
-## FOR Q1
-output_memory_Q1 = online_xpcs.allocate_output_memory(numRois, lit_frames.size)
+for timestamp in timestamps:
+    print(f'===============================')
+    print(f'Proccsing timestamp {timestamp}')
 
-meta_data_Q1 = dict()
-for unique_id in agipd_module_names_Q1:
-    meta_data_Q1[unique_id] = \
-        online_xpcs.compute_ttcf_from_non_photonized_float_data( \
-            test_data_Q1[unique_id], # detector data
-            photonEnergy,
-            preparation_Q1[unique_id],
-            output_memory_Q1,
-            lit_frames,
-            doCrossCorrelation=False
-            )
+    ## FOR Q1
+
+    # for this timestamp, get the 
+    # simulated detector data for the 
+    # for the 4 detector modules in quadrant 1
+    Q1_data = timeseries_test_data_Q1[timestamp]
+
+    # alocate output memory, this needs to be done every time. Note that this
+    # memory allocation does not change with the number of data that it processed
+    # at once, in this scenraio, data from 4 different detector modules
+    time_to_allocate = time.perf_counter()
+    output_memory_Q1 = online_xpcs.allocate_output_memory(numRois, lit_frames.size)
+    print(f'time_to_allocate {time.perf_counter() - time_to_allocate}')
+
+    # initialize a dict to put the meta data that get from processing 
+    # (timing information)
+    meta_data_Q1 = dict()
+    
+    # iterate over the modules in the quadrant
+    for unique_id in agipd_module_names_Q1:
+        meta_data_Q1[unique_id] = \
+            online_xpcs.compute_ttcf_from_non_photonized_float_data( \
+                Q1_data[unique_id], # detector data
+                photonEnergy,
+                preparation_Q1[unique_id],
+                output_memory_Q1,
+                lit_frames)
+
+
+    ## FOR Q2
+    Q2_data = timeseries_test_data_Q2[timestamp]
+    output_memory_Q2 = online_xpcs.allocate_output_memory(numRois, lit_frames.size)
+    meta_data_Q2 = dict()
+
+    for unique_id in agipd_module_names_Q2:
+        meta_data_Q2[unique_id] = \
+            online_xpcs.compute_ttcf_from_non_photonized_float_data( \
+                Q2_data[unique_id],
+                photonEnergy,   
+                preparation_Q2[unique_id],
+                output_memory_Q2,
+                lit_frames)
+
+
+    # combine and finalize the xpcs result
+    output = online_xpcs.FinalizeFromOutputList(
+        [output_memory_Q1, output_memory_Q2])
+
+
+    # store output in dictionary
+    output_per_timestamp[timestamp] = output
+
+
+########## END OF ANALYSIS,
+
+## WHAT FOLLOWS IN THIS EXAMPLE IS FUNTIONS TO PLOT
+
+    def spy_ndrray(arr):
+        if arr.size > 7:
+            val = arr.ravel()[:7]
+            if (val.dtype == np.float32) or (val.dtype == np.float64):
+                val = np.round(val,2)
+            return val, True
+        else:
+            val = arr.ravel()
+            return val, False
+        
+    for key, val in output.items():
+        try:
+            shape=val.shape
+            val, elipses = spy_ndrray(val)
+            elips = ''
+            if (elipses):
+                elips = ' ... '
+            print(key, shape, val, elips)
+        except:
+            print(key, val)
 
     
+    lines = []
 
-## FOR Q2
-output_memory_Q2 = online_xpcs.allocate_output_memory(numRois, lit_frames.size)
-meta_data_Q2 = dict()
-
-for unique_id in agipd_module_names_Q2:
-    meta_data_Q2[unique_id] = \
-        online_xpcs.compute_ttcf_from_non_photonized_float_data( \
-            test_data_Q2[unique_id], # detector data
-            photonEnergy,
-            preparation_Q2[unique_id],
-            output_memory_Q2,
-            lit_frames,
-            doCrossCorrelation=False
-            )
-
-print("meta data:", meta_data_Q1)
-print("meta data:", meta_data_Q2)
-
-output = online_xpcs.FinalizeFromOutputList(
-    [output_memory_Q1, 
-     output_memory_Q2])
+    header_line = 'data \ time [ms]       TransposePhotonizeSparsify      DoTTCFfromSparseData      TotalTimeToCallPythonFunction'
+    line_line   = '- - - - - - - - | - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -'
+    lines.append(header_line)
 
 
+    spacing = 25
+    for  unique_id in agipd_module_names_Q1:
+        t1 = meta_data_Q1[unique_id]['timeToTranposePhotonizeSparsify_cpp']
+        t2 = meta_data_Q1[unique_id]['timeToDoTTCFFromSparseData_cpp']
+        t3 = meta_data_Q1[unique_id]['timeToCallTTCFFunction_py']
 
-print(output)
+        t1 = np.round(t1*1000,2)
+        t2 = np.round(t2*1000,2)
+        t3 = np.round(t3*1000,2)
+
+        st1 = (f'{t1:.2f}').ljust(spacing)
+        st2 = (f'{t2:.2f}').ljust(spacing)
+        st3 = (f'{t3:.2f}').ljust(spacing)
+        
+        line = f'  {unique_id}               |         {st1} {st2} {st3}'
+        lines.append(line)
+
+    for  unique_id in agipd_module_names_Q2:
+        t1 = meta_data_Q2[unique_id]['timeToTranposePhotonizeSparsify_cpp']
+        t2 = meta_data_Q2[unique_id]['timeToDoTTCFFromSparseData_cpp']
+        t3 = meta_data_Q2[unique_id]['timeToCallTTCFFunction_py']
+
+        t1 = np.round(t1*1000,2)
+        t2 = np.round(t2*1000,2)
+        t3 = np.round(t3*1000,2)
+        st1 = (f'{t1:.2f}').ljust(spacing)
+        st2 = (f'{t2:.2f}').ljust(spacing)
+        st3 = (f'{t3:.2f}').ljust(spacing)
+        
+        line = f'  {unique_id}               |         {st1} {st2} {st3}'
+        lines.append(line)
+
+    for line in lines:
+        print(line)
+        
+    
+    print(f'///////////////////////////////')
 
 
 
+import matplotlib.pyplot as plt
+import os 
+import shutil
+outdir = 'multi_module_data_output/'
+shutil.rmtree(outdir,ignore_errors=True)
+from pathlib import Path
+Path(outdir).mkdir(parents=True, exist_ok=True)
 
-#
 
+this_timestamp = timestamps[0]
+
+this_result = output_per_timestamp[this_timestamp]
+
+def save_result_to_files(result):
+
+    for roi_idx, ttcf in enumerate(result['ttc']):
+        
+        plt.imshow(ttcf, cmap='viridis', interpolation='None')
+        plt.colorbar()  
+        plt.savefig(f'{outdir}/TTCF_roi{roi_idx}.png')
+
+
+save_result_to_files(this_result)
 
     
-
-
-
-'''
-agipd_module_names_Q2 = ('Q2M1', 'Q2M2', 'Q2M3', 'Q2M4') 
-
-test_data_Q2 = dict()
-for unique_id in agipd_module_names_Q2:
-    test_data_Q2[unique_id] = online_xpcs.generateTestData(timeDim=timeDimension,
-                                                        slowScanDim=slowScanDim,
-                                                        fastScanDim=fastScanDim,
-                                                        photonEnergy=photonEnergy)
-
-ROIs_Q2 = dict()
-ROIs_Q2['Q2M1'] = square_roi_array[:,(0*fastScanDim):(1*fastScanDim)]
-ROIs_Q2['Q2M2'] = square_roi_array[:,(1*fastScanDim):(2*fastScanDim)]
-ROIs_Q2['Q2M3'] = square_roi_array[:,(2*fastScanDim):(3*fastScanDim)]
-ROIs_Q2['Q2M4'] = square_roi_array[:,(3*fastScanDim):(4*fastScanDim)]
-
-'''
+    

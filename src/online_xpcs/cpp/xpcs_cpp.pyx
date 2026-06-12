@@ -52,7 +52,6 @@ cpdef doXPCS_onlinemid(
     np.ndarray[np.uint32_t, ndim=2] out_off_s,
     np.ndarray[np.float32_t, ndim=1] timing):
     
-    print("calling online mid")
     computeXPCS_onlinemid(
         &panelData[0,0,0], 
         &lit_frames[0],
@@ -75,7 +74,7 @@ cpdef doXPCS_onlinemid(
         &out_off_ttc[0,0,0], 
         &out_off_s[0,0],
         &timing[0])
-    print("calling online mid ended")
+    
     return 0
 
 cpdef doG2_halves(

@@ -70,7 +70,7 @@ def preparation( \
 
 
 def allocate_output_memory(numqBins, timeDimension):
-
+    
     output = dict()     
     
     # memory for the TTCF data. 

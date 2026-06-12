@@ -55,7 +55,6 @@ void computeXPCS_onlinemid(
     float *timing // memory to write timing information in, has shape <3>
     )
 {
-
     constexpr std::size_t photonCountSize{16};
     
     // using namespaces for timing
@@ -70,14 +69,10 @@ void computeXPCS_onlinemid(
 
     // threadpool
     
-    // static tf::Executor executor(32); // can be changed
     static const unsigned int numHardwareThreads = std::thread::hardware_concurrency();
-    std::cout << "threadpool with " << numHardwareThreads << " threads\n.";
-    
     static task_thread_pool::task_thread_pool pool{numHardwareThreads};
     
-    //std::cout << "transposing...\n";
-
+    
     t1 = high_resolution_clock::now(); // timing of the tranposing, photonize, sparsify function    
     auto sparseDataShape = tranposePhotonizeSparsify<float>(
         pool, 
@@ -103,24 +98,15 @@ void computeXPCS_onlinemid(
     // and then compute the TTC as we know it.
         
     constexpr uint16_t INVALID_ROW_NAN = 65535;
-    constexpr uint16_t INVALID_ROW_MIN = 65534;// memoryForSparse now contains the sparsefied data
-
+    constexpr uint16_t INVALID_ROW_MIN = 65534;// memoryForSparse now contains the sparsefied dat
     constexpr uint16_t INVALID_ROW_MAX = 65533;
     constexpr uint16_t INVALID_ROW_MASKED = 65532;
     constexpr uint16_t INVALID_ROW = 65531;
     
-    
     const std::int32_t imageOutDim = (num_lit_frames * (num_lit_frames + 1)) >> 1; // dimension of the TTCF autocorrelation
     const std::int32_t ttc_off_dimension = num_lit_frames * num_lit_frames; // dimension of the TTCF off correlation
 
-    std::cout << "cpp num_lit_frames " << num_lit_frames << "\n";
     t1 = high_resolution_clock::now();
-
-    // divide row nr up by bin!
-    // then need to assemble individual photonCount
-    // count_out[binNr]   count out is laready per bin
-    // PhotonCountPerBunchPerQbin  is already per bin also 
-    // s_out also has a bin dimension
 
     auto photonCountPerBin = std::make_unique<unsigned int[]>(photonCountSize*numBins);
 
@@ -134,7 +120,6 @@ void computeXPCS_onlinemid(
         for (std::size_t pixelNr = 0; pixelNr<num_pixel; pixelNr++)
         {
             const std::size_t rowNr = qbin_list[binNr*(512*128+1) + 1 + pixelNr];
-                // if the pixel is masked or not in any q bin, ignore this pixel
         
         rowData.clear();
         rowDataPastTrain.clear();
@@ -214,13 +199,11 @@ void computeXPCS_onlinemid(
         // we are about to do a correlation! increase the counter for the corresponding bin!
         count_out[binNr] += 1;
 
-        //std::cout << "rowData.size() " << rowData.size() << "\n";
         for (auto countY = 0; countY < rowData.size(); countY++)
         {
-            
-            // get the index
+            // get the index in time (at most 511)
             auto iy = rowData[countY] & 511; // 0b0000'0001'1111'1111;
-            // get the value
+            // get the photon value (at most 127)
             auto valueY = (rowData[countY] & 65024) >> 9; // 0b1111'1110'0000'0000) >> 9;
 
             auto joPhotonCountIndex = binNr * (num_lit_frames * 4) + iy * 4;
@@ -250,7 +233,8 @@ void computeXPCS_onlinemid(
 
             // why do we compuite the digonal?
             ttc_out[(iy + num_lit_frames * iy - offset) + imageOutDim * binNr] += valueY * valueY;
-
+            
+            // compute product with rest of entries in this row
             for (int countX = countY + 1; countX < rowData.size(); countX++)
             {
                 auto ix = rowData[countX] & 511;              // 0b0000'0001'1111'1111;            // get the index
@@ -297,7 +281,6 @@ void computeXPCS_onlinemid(
 
     pool.wait_for_tasks();
     
-    //std::cout << "threadpool...finished TTCF\n";
     
     // sum up photon count
     for (std::size_t binNr = 0; binNr< numBins; binNr++)
@@ -309,13 +292,8 @@ void computeXPCS_onlinemid(
         }
     }
     
-    //std::cout << "threadpool...finished summing photon count\n";
-    
     t2 = high_resolution_clock::now();
     timing[1] = static_cast<float>(duration_cast<microseconds>(t2 - t1).count());
-
-    //std::cout << "all done \n";
-    
 }
 
 

@@ -86,8 +86,8 @@ def compute_ttcf_from_non_photonized_data_pythonreference(data,
     #output['count_pixel_ignored_due_to_mask'] = np.sum(reshaped_qbinMask==-1)
 
     px_list = np.where(reshaped_qbinMask>-1)[0]
-    print("type px list", type(px_list))
-    print("px_list", px_list)
+    #print("type px list", type(px_list))
+    #print("px_list", px_list)
     output['count_pixel_ignored_due_to_mask'] = imageDimension-len(px_list)
     # for each pixel we go through time to investigate 
     # if there is a nan, a photonvalue below threhsold 
@@ -171,7 +171,7 @@ def compute_ttcf_from_non_photonized_float_data( \
         online_xpcs_preparation,
         output,
         lit_frames,
-        doCrossCorrelation=False
+        doCrossCorrelation=True
         ):
     '''   
      
@@ -201,14 +201,17 @@ def compute_ttcf_from_non_photonized_float_data( \
     '''
     #(_,slowScanDimension,fastScanDimension) = data.shape
     #imageDimension = slowScanDimension*fastScanDimension
-    hello_world_cython()
     
     time_python_call = time.perf_counter()
 
     if (data.dtype != np.float32):
-        print("Warning in onlinexpcs: detector data must be of type np.float32 and not {data.dtype}")
-        print("casting to float! dont make me do that please... it takes time.")
+        print(f'Warning in onlinexpcs: detector data must be of type')
+        print(f'np.float32 but is {data.dtype}')
+        print('casting to float! dont make me do that please... it takes time.')
+        time_to_cast = time.perf_counter()
         data = data.astype(np.float32)
+        print(f'in fact {time.perf_counter() - time_to_cast} seconds')
+
 
     current_memory, previous_memory = \
         online_xpcs_preparation \
@@ -290,15 +293,15 @@ def make_bunchpattern_ttcfadaptation_info(litFrames_nparray):
     return blockInfo, newSize
 
 def make_new_matrix(ttcfadaptation_info, oldMatrix, fill):
-    if (np.ndim(oldMatrix) != 2):
-        print("ERROR IN UTILS: MAKE NEW MATRIX __ dim is not 2", np.ndim(oldMatrix))
+    if (np.ndim(oldMatrix) != 3):
+        print("ERROR IN UTILS: MAKE NEW MATRIX __ dim is not 3", np.ndim(oldMatrix))
     newIdx, newSize = ttcfadaptation_info
     if newIdx is None:
         print("in utils: return old matrix")
         return oldMatrix
         
     newMatrix = np.empty(
-        (newSize, newSize), 
+        (oldMatrix.shape[0], newSize, newSize), 
         dtype=np.float32)
     newMatrix.fill(fill)
     
@@ -312,9 +315,9 @@ def make_new_matrix(ttcfadaptation_info, oldMatrix, fill):
             old_ss_end = ssInfo[0]+ssInfo[1]
             old_fs_start = fsInfo[0]
             old_fs_end = fsInfo[0]+fsInfo[1]
-            newMatrix[new_ss_start:new_ss_end, 
+            newMatrix[:,new_ss_start:new_ss_end, 
                       new_fs_start:new_fs_end]\
-                        =oldMatrix[old_ss_start:old_ss_end,
+                        =oldMatrix[:,old_ss_start:old_ss_end,
                                    old_fs_start:old_fs_end]
     return newMatrix
 
@@ -324,6 +327,9 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     ttcfFillValue: in case of lit frames being unevenly spaced, the ttcf is filled 
     with this value for missing data.
     '''
+
+    
+    time_to_finalize = time.perf_counter()
     if not isinstance(outputList, list):
         outputList=[outputList]
     
@@ -358,13 +364,13 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
                 print('Error! normalized Lit Frames do not match from the different results, returning None')
                 return None
 
-    print("result['timeresolved_photon_count_per_roi'].shape", result['timeresolved_photon_count_per_roi'].shape)
-
+    
     
     numBunches = result['timeresolved_photon_count_per_roi'].shape[1]
     numBins = result['timeresolved_photon_count_per_roi'].shape[0]
     TTCF_unpacked = unpack_ttc_on_packed(result['TTCF_packed'], numBunches, numBins)
 
+    
     def compute_normalized_two_time_correlation_float(correlation, sum_x, sum_y, count):
         sum_prod = sum_x[:,:,None] * sum_y[:,None,:]
         sum_prod[sum_prod ==0 ] = 1
@@ -391,6 +397,9 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
         result['sum_cross'], 
         result['count'])
     
+    
+    
+    time_to_compute_the_easy_stuff = time.perf_counter()
     # make the symmetric off correlation
     off_mean = 0.5 * (ttc_off + np.transpose(ttc_off, (0, 2, 1)))
 
@@ -400,20 +409,6 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     result['ttc_on_minus_off'] = result['ttc'] - result['ttc_off']
 
 
-
-    patternInfo\
-          = make_bunchpattern_ttcfadaptation_info(
-              result['normalizedLitFrames'])
-    
-    if patternInfo is not None:
-        fill = np.nan
-        result['ttc']\
-            = make_new_matrix(patternInfo, result['ttc'], fill)
-        result['ttc_off']\
-              = make_new_matrix(patternInfo, result['ttc_off'], fill)
-        result['ttc_on_minus_off']\
-              = make_new_matrix(patternInfo, result['ttc_on_minus_off'], fill)
-        
     result['g2'], result['g2_first_half'], result['g2_second_half']\
          = g2_from_ttc_2_halves(
              result['ttc'], 
@@ -423,9 +418,29 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
          = g2_from_ttc_2_halves(
              result['ttc_on_minus_off'], 
              result['normalizedLitFrames'])
+    
+    
+    patternInfo\
+          = make_bunchpattern_ttcfadaptation_info(
+              result['normalizedLitFrames'])
 
-    result['photon_histogram_per_bin_per_bunch'] = result['timeresolved_photon_count_per_roi'][:,:,1:]
-    result['photon_count_per_bin_per_bunch'] = result['timeresolved_photon_count_per_roi'][:,:,0]
+    if patternInfo is not None:
+        fill = np.nan
+        result['ttc']\
+            = make_new_matrix(patternInfo, result['ttc'], fill)
+        result['ttc_off']\
+              = make_new_matrix(patternInfo, result['ttc_off'], fill)
+        result['ttc_on_minus_off']\
+              = make_new_matrix(patternInfo, result['ttc_on_minus_off'], fill)
+
+
+    result['photon_histogram_per_bin_per_bunch'] \
+        = result['timeresolved_photon_count_per_roi'][:,:,1:]
+    result['photon_histogram_per_bin'] \
+        = np.sum(result['photon_histogram_per_bin_per_bunch'],axis=1)
+    
+    result['photon_count_per_bin_per_bunch'] \
+        = result['timeresolved_photon_count_per_roi'][:,:,0]
 
     result['histogram_0_to_9'] = result['photonHist'][:10]
     result['total_num_photons_above_9'] = result['photonHist'][10]
@@ -434,11 +449,18 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     result['count_pixel_ignored_due_to_below_threshold'] = result['photonHist'][13]
     result['count_pixel_ignored_due_to_nans'] = result['photonHist'][14]
     result['count_pixel_ignored_due_to_mask'] = result['photonHist'][15]
+
+    result['pixel_count_per_bin'] = result.pop('count')
+    del result['sum']
+    del result['sum_cross']
     del result['photonHist']
     del result['timeresolved_photon_count_per_roi']
+    del result['TTCF_packed']
+    del result['TTCF_cross']
+    
+    result['time_to_finalize'] = time.perf_counter()-time_to_finalize
 
-
-    return output
+    return result
     
         
 
