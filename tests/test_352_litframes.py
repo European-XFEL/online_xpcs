@@ -214,8 +214,7 @@ def test_bin_bunch_resolved_count():
     python_ref_val2 = result_python_reference[key][:,:,1:]
     cpp_ref_val2 = result_online[key][:,:,1:]
     assert np.array_equal(python_ref_val2, cpp_ref_val2)
-
-def test_ttcf():
+def test_correlation_before_unpacked():
     key = 'TTCF'
     python_ref_val = result_python_reference[key]
     online_key = 'TTCF_packed'
@@ -229,5 +228,39 @@ def test_ttcf():
         assert np.array_equal(python_line[1:], online_line[1:])
         online_line_idx+=length
 
+
+
+def test_unpacked():
+    key = 'TTCF'
+    python_ref_val = result_python_reference[key]
+    
+    numBunches = result_online['timeresolved_photon_count_per_roi'].shape[1]
+    numBins = result_online['timeresolved_photon_count_per_roi'].shape[0]
+    
+    cpp_ref_val = online_xpcs.unpack_ttc_on_packed(result_online['TTCF_packed'], numBunches, numBins)
+    
+    assert np.array_equal(np.triu(python_ref_val,k=1), np.triu(cpp_ref_val,k=1))
+        
+
+def test_ttcf_computation():
+    
+    TTCF_from_python = online_xpcs.compute_normalized_two_time_correlation_float_python_ref(
+        result_python_reference['TTCF'],
+        result_python_reference['sum'], 
+        result_python_reference['sum'], 
+        result_python_reference['count'])
+    
+    numBunches = result_online['timeresolved_photon_count_per_roi'].shape[1]
+    numBins = result_online['timeresolved_photon_count_per_roi'].shape[0]
+    
+    TTCF_from_online = online_xpcs.compute_normalized_two_time_correlation_float(
+        online_xpcs.unpack_ttc_on_packed(result_online['TTCF_packed'], numBunches, numBins),
+        result_online['sum'], 
+        result_online['sum'], 
+        result_online['count'])
+    
+    assert np.array_equiv(
+        np.triu(TTCF_from_online,k=1), 
+        np.triu(TTCF_from_python,k=1)) 
 
 

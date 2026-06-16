@@ -19,6 +19,25 @@ def is_data_valid(data, npDataType):
         print(f"Error in online_xpcs, data must be at least 2 dimensional, however it has dimension {data.ndims}")
 
 
+def compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x, sum_y, count):
+    sum_prod = sum_x[:,:,None] * sum_y[:,None,:]
+    sum_prod[sum_prod ==0 ] = 1
+    normalized_two_time_correlation = \
+        np.divide(
+            count[:,None,None].astype(np.float64) * \
+            correlation.astype(np.float64), 
+            sum_prod.astype(np.float64),dtype=np.float64)
+    return normalized_two_time_correlation.astype(np.float32)
+
+
+def compute_normalized_two_time_correlation_float(correlation, sum_x, sum_y, count):
+    # TODO DO CPP IMPL HERE
+
+    return compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x, sum_y, count)
+    
+    
+    
+
 def compute_ttcf_from_non_photonized_data_pythonreference(data,
                                   photonEnergy,
                                   qbinMask,
@@ -146,6 +165,8 @@ def compute_ttcf_from_non_photonized_data_pythonreference(data,
     
     # total number of photons
     output['total_num_photons'] = np.sum(reshaped_data[:,any_roi_mask])
+
+    
 
     return output
 
@@ -371,16 +392,8 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     TTCF_unpacked = unpack_ttc_on_packed(result['TTCF_packed'], numBunches, numBins)
 
     
-    def compute_normalized_two_time_correlation_float(correlation, sum_x, sum_y, count):
-        sum_prod = sum_x[:,:,None] * sum_y[:,None,:]
-        sum_prod[sum_prod ==0 ] = 1
-        normalized_two_time_correlation = \
-            np.divide(
-                count[:,None,None].astype(np.float64) * \
-                correlation.astype(np.float64), 
-                sum_prod.astype(np.float64),dtype=np.float64)
-        return normalized_two_time_correlation.astype(np.float32)
     
+
     
     # this is upper triangular (as the two time correlation of the 
     # data with itself is a symmetric matrix we dont loose information here)
