@@ -87,7 +87,7 @@ timeseries_test_data_Q2 = dict()
 
 random_timestamp = 1221874
 
-timestamps = range(random_timestamp, random_timestamp+5)
+timestamps = range(random_timestamp, random_timestamp+3)
 print("timestamps: ", timestamps)
 for timestamp in timestamps:
 
@@ -211,10 +211,10 @@ for timestamp in timestamps:
         meta_data_Q1[unique_id] = \
             online_xpcs.compute_ttcf_from_non_photonized_float_data( \
                 Q1_data[unique_id], # detector data
-                photonEnergy,
-                preparation_Q1[unique_id],
-                output_memory_Q1,
-                lit_frames)
+                photonEnergy,       # photon energy
+                preparation_Q1[unique_id],  # preperation data
+                output_memory_Q1,           # output 
+                lit_frames)                 # lit frames
 
 
     ## FOR Q2

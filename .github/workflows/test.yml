@@ -6,7 +6,7 @@ name: CI
 on:
   # Triggers the workflow on push or pull request events but only for the "main" branch
   push:
-    branches: [ "main" ]
+    branches: [ "main" , "TTCF-via-cpp"]
   pull_request:
     branches: [ "main" ]
 
@@ -16,20 +16,34 @@ on:
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
   # This workflow contains a single job called "build"
-  build:
+  build-ubuntu:
     # The type of runner that the job will run on
     runs-on: ubuntu-latest
 
 
     strategy:
       matrix:
+        compiler: [gcc-9, gcc-10, gcc-11, gcc-13]
         #python-version: ["3.9"]
         #numpy-version: ["2.0.1"]
         #cython-version: ["3.0.11"] #["0.29.37"] #
         
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
-        numpy-version: ["1.26.4", "2.0.0", "2.0.2", "2.1.3", "2.2.6", "2.3.4", "2.4.1"]
-        cython-version: ["0.29.37", "3.0.0", "3.0.12", "3.1.0", "3.1.8", "3.2.0", "3.2.4"]
+        #gcc-version: ["15.3", "15.2", "12.5", "13.4", "14.3", "15.1", "14.2", "11.5", "12.4", "13.3", "14.1", "13.2", "10.5", "11.4", "12.3", "13.1", "12.2", "10.4", "9.5", "12.1", "11.3", "11.2", "9.4", "8.5", "11.1", "10.3", "10.2", "10.1", "9.3", "8.4", "7.5", "9.2", "9.1", "8.3", "7.4", "6.5", "8.2", "8.1", "7.3", "5.5", "7.2", "6.4", "7.1", "6.3", "6.2", "4.9.4", "5.4", "6.1", "5.3"]
+        #gcc-version: ["15.3", "12.5", "13.4", "14.3", "11.5", "10.5", "9.5", "8.5", "7.5", "6.5", "5.5"]
+        
+        #gcc-version: ["12.5", "13.3","10.5", "9.5"]
+        #gcc-version: ["10", "11", "13"]
+        
+        #python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.13"] # single
+        
+        #numpy-version-full: ["1.26.4", "2.0.0", "2.0.2", "2.1.3", "2.2.6", "2.3.4", "2.4.1"]
+        #numpy-version: ["1.26.4", "2.4.1"] # slim
+        numpy-version: ["2.4.1"] # single
+
+        #cython-version-full: ["0.29.37", "3.0.0", "3.0.12", "3.1.0", "3.1.8", "3.2.0", "3.2.4"]
+        #cython-version-slim: ["0.29.37", "3.0.0", "3.2.4"]
+        cython-version: ["3.2.4"] # single
         exclude:
           - python-version: "3.13"
             numpy-version: "1.26"
@@ -45,7 +59,7 @@ jobs:
             numpy-version: "2.2.6"
           - python-version: "3.9"
             numpy-version: "2.1.3"
-            
+      fail-fast: false
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
@@ -59,6 +73,7 @@ jobs:
 
       - name: setup venv
         run: |
+          gcc --version
           #sudo apt-get install build-essential
           sudo apt-get install build-essential python3-dev
           python3 -m venv .venv
@@ -108,4 +123,4 @@ jobs:
         if: ${{ always() }}
 
           
-
+  
