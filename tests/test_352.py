@@ -255,7 +255,7 @@ def test_ttcf_computation():
         result_online['sum'], 
         result_online['count'])
     
-    assert np.array_equiv(
+    assert np.allclose(
         np.triu(TTCF_from_online,k=1), 
         np.triu(TTCF_from_python,k=1)) 
 

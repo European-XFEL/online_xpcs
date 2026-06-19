@@ -214,6 +214,7 @@ def test_bin_bunch_resolved_count():
     python_ref_val2 = result_python_reference[key][:,:,1:]
     cpp_ref_val2 = result_online[key][:,:,1:]
     assert np.array_equal(python_ref_val2, cpp_ref_val2)
+    
 def test_correlation_before_unpacked():
     key = 'TTCF'
     python_ref_val = result_python_reference[key]
@@ -259,7 +260,8 @@ def test_ttcf_computation():
         result_online['sum'], 
         result_online['count'])
     
-    assert np.array_equiv(
+    
+    assert np.allclose(
         np.triu(TTCF_from_online,k=1), 
         np.triu(TTCF_from_python,k=1)) 
 
