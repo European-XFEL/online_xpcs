@@ -2,7 +2,7 @@ import numpy as np
 
 import math 
 
-from online_xpcs.online_xpcs.cpp_kernels import doXPCS_onlinemid, doG2_halves, hello_world_cython
+from online_xpcs.online_xpcs.cpp_kernels import doXPCS_onlinemid, doG2_halves, hello_world_cython, compute_normalized_two_time_correlation
 
 import time
 
@@ -32,8 +32,17 @@ def compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x,
 
 def compute_normalized_two_time_correlation_float(correlation, sum_x, sum_y, count):
     # TODO DO CPP IMPL HERE
-
-    return compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x, sum_y, count)
+    #time_to_comp = time.perf_counter()
+    output = np.zeros(shape=correlation.shape, dtype=np.float32)
+    compute_normalized_two_time_correlation(correlation, sum_x, sum_y, count,output)
+    #print("time_to_comp cpp",  time.perf_counter() - time_to_comp)
+    #cpp_impl_result = output
+    
+    #time_to_comp = time.perf_counter()
+    #python_ref = compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x, sum_y, count)
+    #print("time_to_comp ref",  time.perf_counter() - time_to_comp)
+    
+    return output
     
     
     
@@ -349,7 +358,6 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     with this value for missing data.
     '''
 
-    
     time_to_finalize = time.perf_counter()
     if not isinstance(outputList, list):
         outputList=[outputList]
@@ -369,7 +377,6 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
             'sum_cross',
             'timeresolved_photon_count_per_roi',
             'photonHist']
-
         
     for output in outputList:
         for key in keys:
@@ -384,16 +391,11 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
                     output['normalizedLitFrames'])):
                 print('Error! normalized Lit Frames do not match from the different results, returning None')
                 return None
-
-    
     
     numBunches = result['timeresolved_photon_count_per_roi'].shape[1]
     numBins = result['timeresolved_photon_count_per_roi'].shape[0]
+    
     TTCF_unpacked = unpack_ttc_on_packed(result['TTCF_packed'], numBunches, numBins)
-
-    
-    
-
     
     # this is upper triangular (as the two time correlation of the 
     # data with itself is a symmetric matrix we dont loose information here)
@@ -411,16 +413,12 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
         result['count'])
     
     
-    
-    time_to_compute_the_easy_stuff = time.perf_counter()
     # make the symmetric off correlation
     off_mean = 0.5 * (ttc_off + np.transpose(ttc_off, (0, 2, 1)))
-
-
+    
     # store the upper triangular part only
     result['ttc_off'] = np.triu(off_mean, k=1)
     result['ttc_on_minus_off'] = result['ttc'] - result['ttc_off']
-
 
     result['g2'], result['g2_first_half'], result['g2_second_half']\
          = g2_from_ttc_2_halves(
@@ -431,7 +429,6 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
          = g2_from_ttc_2_halves(
              result['ttc_on_minus_off'], 
              result['normalizedLitFrames'])
-    
     
     patternInfo\
           = make_bunchpattern_ttcfadaptation_info(
@@ -446,24 +443,64 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
         result['ttc_on_minus_off']\
               = make_new_matrix(patternInfo, result['ttc_on_minus_off'], fill)
 
-
     result['photon_histogram_per_bin_per_bunch'] \
         = result['timeresolved_photon_count_per_roi'][:,:,1:]
+    
     result['photon_histogram_per_bin'] \
         = np.sum(result['photon_histogram_per_bin_per_bunch'],axis=1)
     
     result['photon_count_per_bin_per_bunch'] \
         = result['timeresolved_photon_count_per_roi'][:,:,0]
-
+    
     result['histogram_0_to_9'] = result['photonHist'][:10]
+    
     result['total_num_photons_above_9'] = result['photonHist'][10]
     result['total_num_photons'] = result['photonHist'][11]
+
     result['count_pixel_ignored_due_to_above_threshold'] = result['photonHist'][12]
     result['count_pixel_ignored_due_to_below_threshold'] = result['photonHist'][13]
     result['count_pixel_ignored_due_to_nans'] = result['photonHist'][14]
     result['count_pixel_ignored_due_to_mask'] = result['photonHist'][15]
 
-    result['pixel_count_per_bin'] = result.pop('count')
+    # number of pixel per bin and total
+    result['number_of_pixel_per_bin'] = result.pop('count')
+    result['number_of_pixel_total'] = np.sum(result['number_of_pixel_per_bin'])
+
+    result['kbar_total'] = 0
+    result['photon_histogram_normalized'] \
+        = np.zeros_like(result['histogram_0_to_9'])    
+    
+    if not ((result['number_of_pixel_total']) == 0):
+        total_num = (result['number_of_pixel_total']*numBunches)
+        result['kbar_total'] \
+            = result['total_num_photons'] \
+                / total_num
+    
+        result['photon_histogram_normalized'] \
+            = result['histogram_0_to_9'] \
+                / total_num
+    
+    result['kbar_per_bin_per_bunch'] = np.zeros((numBins,numBunches))
+    result['photon_count_probability_per_bin_per_bunch'] \
+        = np.zeros((numBins,numBunches,3))
+    result['photon_histogram_normalized_per_bin'] = np.zeros((numBins, 3))
+    
+    for binNr in range(numBins):
+        number_of_pixel = result['number_of_pixel_per_bin'][binNr]
+        
+        if number_of_pixel==0:
+            continue
+        
+        result['kbar_per_bin_per_bunch'][binNr,:] \
+            = result['photon_count_per_bin_per_bunch'][binNr,:] / number_of_pixel
+        result['photon_count_probability_per_bin_per_bunch'][binNr,:,:] \
+            = result['photon_histogram_per_bin_per_bunch'][binNr,:,:] \
+                / number_of_pixel
+        result['photon_histogram_normalized_per_bin'][binNr,:] \
+            = result['photon_histogram_per_bin'][binNr,:] \
+                / (number_of_pixel*numBunches)
+        
+
     del result['sum']
     del result['sum_cross']
     del result['photonHist']
@@ -472,7 +509,7 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     del result['TTCF_cross']
     
     result['time_to_finalize'] = time.perf_counter()-time_to_finalize
-
+    
     return result
     
         

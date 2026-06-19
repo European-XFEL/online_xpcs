@@ -13,6 +13,16 @@
 
 void hello_world_cpp();
 
+void compute_normalized_two_time_correlation_impl(
+    std::uint32_t numBins,
+    std::uint32_t numBunches,
+    std::uint32_t* correlation,
+    std::uint32_t* sum_x,
+    std::uint32_t* sum_y,
+    std::uint32_t* count,
+    float* output);
+
+
 
 void computeXPCS_onlinemid(
     float *panelData,

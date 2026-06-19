@@ -23,6 +23,8 @@ cdef extern from "numpy/arrayobject.h":
 cdef extern from "xpcs_impl.h":
     void computeXPCS_onlinemid(float*&, unsigned int*&, int, short&, float&, int8_t*&, unsigned int*&, int8_t&, unsigned int*&, unsigned int*&, unsigned int*&, unsigned int*&, unsigned int*&, short&, uint16_t*&, bool&, uint16_t*&, int&, unsigned int*&, unsigned int*&, float*&)
     void hello_world_cpp()
+    void compute_normalized_two_time_correlation_impl(uint32_t, uint32_t, uint32_t*&, uint32_t*&,uint32_t*&,uint32_t*&, float*&)
+    
     void compute_g2_halves(float*&, short&, short&, int32_t*&, float*&, float*&, float*&)
     
 
@@ -94,3 +96,27 @@ cpdef doG2_halves(
         &g2_second_half[0,0]) 
     
     return 0
+
+cpdef compute_normalized_two_time_correlation(
+    np.ndarray[np.uint32_t, ndim=3] correlation,
+    np.ndarray[np.uint32_t, ndim=2] sum_x,
+    np.ndarray[np.uint32_t, ndim=2] sum_y,
+    np.ndarray[np.uint32_t, ndim=1] count,
+    np.ndarray[np.float32_t, ndim=3] output):
+    
+    
+    numBins = correlation.shape[0]
+    numBunches = correlation.shape[1]
+    
+    compute_normalized_two_time_correlation_impl(
+        numBins,
+        numBunches,
+        &correlation[0,0,0],
+        &sum_x[0,0],
+        &sum_y[0,0],
+        &count[0],
+        &output[0,0,0])
+
+    
+    return 0
+

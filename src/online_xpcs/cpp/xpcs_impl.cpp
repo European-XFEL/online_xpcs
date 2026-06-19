@@ -28,6 +28,68 @@ void hello_world_cpp()
     
 }
 
+void compute_normalized_two_time_correlation_impl(
+    std::uint32_t numBins,
+    std::uint32_t numBunches,
+    std::uint32_t* correlation, // shape  numBins x numBunches x numBunches
+    std::uint32_t* sum_x, // shape  numBins x numBunches
+    std::uint32_t* sum_y, // shape  numBins x numBunches
+    std::uint32_t* count, // shape  numBins
+    float* output)
+{
+    
+    auto compute_ttcf_for_bin = [numBunches, correlation, sum_x, sum_y, count,output](std::uint32_t qbin){
+        
+        const auto qbin_numBunches = qbin*numBunches;
+        auto this_correlation = correlation+qbin_numBunches*numBunches; // shape numBunches x numBunches
+        auto this_sum_x = sum_x + qbin_numBunches; // shape numBucnhes
+        auto this_sum_y = sum_y + qbin_numBunches; // shape numBunches
+        auto this_output = output+qbin_numBunches*numBunches; // shape numBunches x numBunches
+        
+        std::vector<float> inv_fs_sum_vec(numBunches);
+        for (std::uint32_t fs = 0; fs<numBunches; ++fs)
+        {
+            const auto val = this_sum_y[fs];
+            inv_fs_sum_vec[fs] = (val == 0) ? 1 : 1.0f/static_cast<float>(val);
+        }
+
+        const auto this_count = static_cast<float>(count[qbin]);
+        
+        std::size_t inv_fs_sum_offset{0};
+
+        for (std::uint32_t ss = 0; ss<numBunches; ++ss)
+        {
+            const auto val = this_sum_x[ss];
+            const auto inv_ss_sum = (val == 0) ? 1 : 1.0f/static_cast<float>(val); 
+
+            for (std::uint32_t fs = 0; fs<numBunches; ++fs, inv_fs_sum_offset+=1)
+            {
+                const auto inv_fs_sum = inv_fs_sum_vec[fs];
+                const auto this_cor = static_cast<float>(*(this_correlation+inv_fs_sum_offset));
+                
+                *(this_output+inv_fs_sum_offset) = this_count * this_cor * inv_fs_sum * inv_ss_sum;
+            } 
+        } 
+    };
+
+    for (std::uint32_t qbin = 0; qbin < numBins ; qbin++)
+    {
+        compute_ttcf_for_bin(qbin);
+    }
+    
+}
+
+//def compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x, sum_y, count):
+//    sum_prod = sum_x[:,:,None] * sum_y[:,None,:]
+//    sum_prod[sum_prod == 0 ] = 1
+//    normalized_two_time_correlation = \
+//        np.divide(
+//            count[:,None,None].astype(np.float64) * \
+//            correlation.astype(np.float64), 
+//            sum_prod.astype(np.float64),dtype=np.float64)
+//    return normalized_two_time_correlation.astype(np.float32)
+
+
 
 void computeXPCS_onlinemid(
     float *panelData, // data of detector in units [keV] of shape < numBunches x slow scan dim x fast scan dim > Note Slow Scan Dim and Fast Scan Dim are hardcoded to be 512 x 128, i.e. for AGIPD
