@@ -19,6 +19,178 @@ def is_data_valid(data, npDataType):
         print(f"Error in online_xpcs, data must be at least 2 dimensional, however it has dimension {data.ndims}")
 
 
+import scipy.optimize
+from scipy.optimize import curve_fit
+from scipy.special import gamma, rgamma
+
+def compute_single_shot_contrast(finalize_prep, probablity, kbar):
+    
+    ''' 
+    prob : shape  numins x numbunches x 3 
+     (for 1, 2 and 3 photons)
+    kbar : shape   numbins x numbunches 
+    '''
+    """
+    Performs fast batch lookups for arrays of points.
+    Tie-breaker: If a point is exactly halfway, it snaps to the higher value.
+    """
+    this_shape = kbar.shape
+    
+    # TODO!
+    
+    
+    probablity = np.reshape(probablity, (-1,3))
+    result = np.zeros_like(probablity)
+    kbar = np.reshape(kbar, -1)
+
+    row_values = finalize_prep['kbar_values']
+    target_rows = kbar
+
+    #print('row_values', row_values)
+    #print('target_rows', target_rows)
+
+    time_to_find_kbar = time.perf_counter()
+    # --- Kbar Index Resolution ---
+    # Find where the kbar values would be inserted
+    print("debug row sort print", row_values.shape, target_rows.shape)
+    row_idx = np.searchsorted(row_values, target_rows)
+    # Clip to keep indices valid for edge-case calculations
+    row_idx = np.clip(row_idx, 1, row_values.size - 1)
+    # Calculate absolute distances to the lower and upper bounding grid points
+    dist_lower_row = np.abs(target_rows - row_values[row_idx - 1])
+    dist_upper_row = np.abs(row_values[row_idx] - target_rows)
+    # Tie-breaker condition: use 'dist_upper_row <= dist_lower_row' 
+    # The '<=' ensures that if distances are equal, the upper index is chosen (round half up)
+    final_row_idx = np.where(dist_upper_row <= dist_lower_row, row_idx, row_idx - 1)
+    # Ensure strict boundary safety for extreme out-of-bound inputs
+    final_row_idx = np.clip(final_row_idx, 0, row_values.size - 1)
+    print('time_to_find_kbar',  time.perf_counter()-time_to_find_kbar)
+    #print('final_row_idx', final_row_idx)
+
+    #print("finalize_prep['distribution'].shape", finalize_prep['distribution'].shape)
+    #print("this_prob", probablity)
+    #print('ph0', finalize_prep['distribution'][0,test_idx])
+    #print('ph1', finalize_prep['distribution'][1,test_idx])
+    #print('ph2', finalize_prep['distribution'][2,test_idx])
+
+    #print('--------')
+    for ph in range(3):
+        time_to_ph = time.perf_counter()
+        this_ph_prob = probablity[:,ph]
+        ######### BEYOND HERE NEEDS VERIFICATION
+        unique_row_vals = np.unique(final_row_idx)
+        print(np.unique_counts(final_row_idx))
+
+        for un in unique_row_vals:
+            print("this unique el", un)
+            column_values = finalize_prep['distribution'][ph+1,un]
+
+            print("final_row_idx", final_row_idx.shape)
+            print("this_ph_prob", this_ph_prob.shape)
+            mask = final_row_idx==un
+            target_columns = this_ph_prob[mask]
+
+            print("debug row sort print", ph,  column_values.shape, target_columns.shape)
+            column_idx = np.searchsorted(column_values, target_columns)
+            column_idx = np.clip(column_idx, 1, column_values.size - 1)
+
+            dist_lower_column = np.abs(target_columns - column_values[column_idx - 1])
+            dist_upper_column = np.abs(column_values[column_idx] - target_columns)
+            final_column_idx = np.where(dist_upper_column <= dist_lower_column, column_idx, column_idx - 1)
+
+            final_column_idx = np.clip(final_column_idx, 0, column_values.size - 1)
+            
+            vals_for_this_un = finalize_prep['contrast_values'][final_column_idx]
+            print("vals_for_this_un", vals_for_this_un.shape)
+            print("num mask", np.sum(mask))
+
+            result[mask,ph] = vals_for_this_un
+
+
+    result = np.reshape(result, this_shape+(3,) )
+            
+    return result
+
+def compute_single_shot_contrast_python_ref(probability, kbar):
+
+    '''
+    input:
+    probability:  np array of shape  numBins x numBunches x 3  
+    which holds probability for each bin and bunch to have 1, 2 and 3 
+    photonts respectively
+
+    kbar: np array of shape  numBins x numBunches
+    which holds the average number of photons
+
+    output:    
+
+    single_shot_contrast: np array of shape  numBins x numBunches x 3  
+
+    '''
+
+    def Binomial_Gamma_Dist(kbar, ph, beta):
+        M = 1/beta
+        try:
+            P_k = gamma(ph+M)/(gamma(M)*gamma(ph+1)) * (1+M/kbar.reshape(-1))**(-ph)*(1+kbar.reshape(-1)/M)**(-M)
+        except:
+            return 0
+
+        return P_k
+
+    def fit_single(beta, photon, kbar, prob):
+
+        '''
+        args: tuple = (photon, kbar, prob) P_k = gamma(ph+M)/(gamma(M)*gamma(ph+1)) * (1+M/kbar.reshape(-1))**(-ph)*(1+kbar.reshape(-1)/M)**(-M) '''
+
+        dat = Binomial_Gamma_Dist(kbar, photon, beta)
+
+        # weighted
+        #Diff = n.sum(photon_kbar_l[idx]*np.abs(photon_prob_l[idx] - dat)) 
+        # unweighted
+
+        Diff = np.sum(np.abs(prob - dat)) 
+        return Diff
+
+    def call_fit_single(photon, kbar, prob):
+
+        t = time.time()
+
+    
+        fit_beta = np.nan
+        if (prob.size > 0):
+            import scipy
+            fit_beta = scipy.optimize.fmin(func=fit_single, x0=[0.1],args=(photon, kbar, prob), disp=False)
+
+        #print(f"parallel fit {photon} end", time.time()-t)
+        return fit_beta
+
+  
+
+    kbarThreshold = 0.0001
+
+    photonProbabilityThreshold = 0.000001
+
+    this_shape = probability.shape
+    probability = np.reshape(probability,-1)
+    contrast = np.zeros(shape=(probability.size,),dtype=np.float32)
+    kbar = np.reshape(kbar,-1)
+    for idx, this_kbar in enumerate(kbar):
+        if this_kbar < kbarThreshold:
+            continue
+        
+        
+        this_probability = probability[(3*idx):(3*idx+3)] 
+        # 3 because there are 3 photon counts, for 1, 2 and 3 photons
+        for prob_idx, prob in enumerate(this_probability):
+            if prob<photonProbabilityThreshold:
+                continue
+            photon_count = prob_idx+1
+            beta = call_fit_single(photon_count, this_kbar, prob) 
+            contrast[3*idx+prob_idx] = beta
+    
+    return np.reshape(contrast, this_shape)
+
+
 def compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x, sum_y, count):
     sum_prod = sum_x[:,:,None] * sum_y[:,None,:]
     sum_prod[sum_prod ==0 ] = 1
@@ -31,17 +203,8 @@ def compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x,
 
 
 def compute_normalized_two_time_correlation_float(correlation, sum_x, sum_y, count):
-    # TODO DO CPP IMPL HERE
-    #time_to_comp = time.perf_counter()
     output = np.zeros(shape=correlation.shape, dtype=np.float32)
     compute_normalized_two_time_correlation(correlation, sum_x, sum_y, count,output)
-    #print("time_to_comp cpp",  time.perf_counter() - time_to_comp)
-    #cpp_impl_result = output
-    
-    #time_to_comp = time.perf_counter()
-    #python_ref = compute_normalized_two_time_correlation_float_python_ref(correlation, sum_x, sum_y, count)
-    #print("time_to_comp ref",  time.perf_counter() - time_to_comp)
-    
     return output
     
     
@@ -352,7 +515,7 @@ def make_new_matrix(ttcfadaptation_info, oldMatrix, fill):
     return newMatrix
 
 
-def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
+def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
     '''
     ttcfFillValue: in case of lit frames being unevenly spaced, the ttcf is filled 
     with this value for missing data.
@@ -466,9 +629,20 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     result['number_of_pixel_per_bin'] = result.pop('count')
     result['number_of_pixel_total'] = np.sum(result['number_of_pixel_per_bin'])
 
+    # kbar = photons/pixel
     result['kbar_total'] = 0
-    result['photon_histogram_normalized'] \
-        = np.zeros_like(result['histogram_0_to_9'])    
+    result['kbar_per_bin'] = np.zeros((numBins,))
+    result['kbar_per_bin_per_bunch'] = np.zeros((numBins,numBunches))
+    
+    # photon probability
+    # all rois, 0 to 9
+    result['photon_probability_total'] \
+        = np.zeros_like(result['histogram_0_to_9'])
+    # per bin for 1, 2, and 3 photons
+    result['photon_probability_per_bin'] = np.zeros((numBins, 3))
+    # per bin per bunch for 1, 2, and 3 photons
+    result['photon_probability_per_bin_per_bunch'] \
+        = np.zeros((numBins, numBunches, 3))
     
     if not ((result['number_of_pixel_total']) == 0):
         total_num = (result['number_of_pixel_total']*numBunches)
@@ -476,14 +650,9 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
             = result['total_num_photons'] \
                 / total_num
     
-        result['photon_histogram_normalized'] \
+        result['photon_probability_total'] \
             = result['histogram_0_to_9'] \
                 / total_num
-    
-    result['kbar_per_bin_per_bunch'] = np.zeros((numBins,numBunches))
-    result['photon_count_probability_per_bin_per_bunch'] \
-        = np.zeros((numBins,numBunches,3))
-    result['photon_histogram_normalized_per_bin'] = np.zeros((numBins, 3))
     
     for binNr in range(numBins):
         number_of_pixel = result['number_of_pixel_per_bin'][binNr]
@@ -493,13 +662,51 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
         
         result['kbar_per_bin_per_bunch'][binNr,:] \
             = result['photon_count_per_bin_per_bunch'][binNr,:] / number_of_pixel
-        result['photon_count_probability_per_bin_per_bunch'][binNr,:,:] \
+        result['kbar_per_bin'][binNr] \
+            = np.mean(result['photon_count_per_bin_per_bunch'][binNr]) \
+                / number_of_pixel
+        
+        result['photon_probability_per_bin_per_bunch'][binNr,:,:] \
             = result['photon_histogram_per_bin_per_bunch'][binNr,:,:] \
                 / number_of_pixel
-        result['photon_histogram_normalized_per_bin'][binNr,:] \
+        result['photon_probability_per_bin'][binNr,:] \
             = result['photon_histogram_per_bin'][binNr,:] \
                 / (number_of_pixel*numBunches)
         
+
+    
+    # compute single shot speckle contrast
+    time_to_fit = time.perf_counter()
+    result['contrast_via_gamma_fit_per_bin'] \
+        = compute_single_shot_contrast_python_ref(
+            result['photon_probability_per_bin'],
+            result['kbar_per_bin']
+        )
+    print("time_to_fit", time.perf_counter()-time_to_fit)
+
+    time_to_fit = time.perf_counter()
+    result['contrast_via_gamma_fit_per_bin_per_bunch'] \
+        = compute_single_shot_contrast_python_ref(
+            result['photon_probability_per_bin_per_bunch'],
+            result['kbar_per_bin_per_bunch']
+        )
+    
+    # TEST
+    time_to_fit = time.perf_counter()
+    
+    result['contrast_estimate_per_bin_per_bunch'] = compute_single_shot_contrast(preperation,
+            result['photon_probability_per_bin_per_bunch'],
+            result['kbar_per_bin_per_bunch']
+        )
+    
+    result['contrast_estimate_per_bin'] = compute_single_shot_contrast(preperation,
+        result['photon_probability_per_bin'],
+        result['kbar_per_bin']
+    )
+
+    print("time_to_fit lookup", time.perf_counter()-time_to_fit)
+
+    
 
     del result['sum']
     del result['sum_cross']
@@ -509,6 +716,7 @@ def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     del result['TTCF_cross']
     
     result['time_to_finalize'] = time.perf_counter()-time_to_finalize
+    print("photon count self consistent", result['total_num_photons'] == np.sum(result['photon_count_per_bin_per_bunch']))
     
     return result
     

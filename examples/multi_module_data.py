@@ -37,7 +37,7 @@ fastScanDim = 128
 # lets assume the xray is set up to run at a repetition rate, e.g. bunch spacing that makes
 # every second memory cell of the detector contain diffraction data, every other is essentially 
 # just a dark, and we dont want to include that in the data analysis
-lit_frames = np.arange(1,timeDimension,2, dtype=np.uint32)
+lit_frames = np.arange(1,351,2, dtype=np.uint32)
 index_of_bad_memory_cell_of_detector = np.where(lit_frames == 31)[0]
 # we know that memory cell at index 31 is bad, so, we remove that from the
 # list of lit frames that we want to use
@@ -70,10 +70,12 @@ def generateTestDataForUniqueIds(
         # it is build into the assumptions
         # the data generated here is a signal that has some correlation over time
         generatedData = example_xpcs.generateTestData(
+                chanceOfPhotonPerPixel=0.1,
                 timeDim=timeDimension,
                 slowScanDim=slowScanDim,
                 fastScanDim=fastScanDim,
-                photonEnergy=photonEnergy)
+                photonEnergy=photonEnergy,
+                correlationPerBunch=0.0)
         testData[unique_id] = generatedData
             
 
@@ -178,6 +180,7 @@ for unique_id in agipd_module_names_Q2:
             ROIs_Q2[unique_id])
 
 
+preparation_finalize = online_xpcs.preperation_for_finalize()
 
 #############################
 ### STEP 2) Process data:
@@ -234,6 +237,7 @@ for timestamp in timestamps:
 
     # combine and finalize the xpcs result
     output = online_xpcs.FinalizeFromOutputList(
+        preparation_finalize,
         [output_memory_Q1, output_memory_Q2])
 
 
@@ -249,7 +253,7 @@ for timestamp in timestamps:
         if arr.size > 7:
             val = arr.ravel()[:7]
             if (val.dtype == np.float32) or (val.dtype == np.float64):
-                val = np.round(val,2)
+                val = np.round(val,5)
             return val, True
         else:
             val = arr.ravel()
@@ -331,9 +335,109 @@ def save_result_to_files(result):
 
     for roi_idx, ttcf in enumerate(result['ttc']):
         
+        plt.figure()
         plt.imshow(ttcf, cmap='viridis', interpolation='None')
         plt.colorbar()  
         plt.savefig(f'{outdir}/TTCF_roi{roi_idx}.png')
+        plt.close('all')
+
+    
+    numBunches = lit_frames.size
+    for ph in range(3):
+        
+        if ph == 0:
+            clr = 'red'
+        if ph == 1:
+            clr = 'blue'
+        if ph == 2:
+            clr = 'green'
+        
+        for roi in range(numRois):
+            plt.figure(figsize=(10, 10))
+    
+            contrast = result['contrast_via_gamma_fit_per_bin_per_bunch'][roi, :, ph]
+            x = np.arange(numBunches)
+            plt.scatter(x, contrast, c=clr, s=1, alpha=0.5)
+
+            
+            contrast = result['contrast_estimate_per_bin_per_bunch'][roi, :, ph]
+            x = np.arange(numBunches)
+            plt.scatter(x, contrast, c='orange', s=4, alpha=0.5, marker='o')
+
+
+            contrast = result['contrast_via_gamma_fit_per_bin'][roi, ph]
+            x = np.arange(numBunches)
+            plt.plot(x, np.ones_like(x)*contrast, color=clr)
+
+            contrast = result['contrast_estimate_per_bin'][roi, ph] 
+            x = np.arange(numBunches)
+            plt.plot(x, np.ones_like(x)*contrast, color=clr, marker='x')
+
+
+
+            plt.savefig(f'{outdir}/contrast_{roi}_{ph}.png')
+            plt.close('all')
+
+    # finalize prep look up table
+    plt.figure()
+    kbar_vals = preparation_finalize['kbar_values']
+    data = kbar_vals
+    plt.figure()
+    plt.scatter(np.arange(data.size),data,s=2)
+    plt.savefig(f'{outdir}/kbar_val_lookup.png')
+    plt.close('all')
+    
+    plt.figure()
+    beta_vals = preparation_finalize['contrast_values']
+    data = beta_vals
+    plt.figure()
+    plt.scatter(np.arange(data.size),data,s=2)
+    plt.savefig(f'{outdir}/contrast_val_lookup.png')
+    plt.close('all')
+    
+    plt.figure()
+    distribution = preparation_finalize['distribution']
+    plt.figure()
+
+    x = []
+    y = []
+    z = []
+    for ph in range(4):
+        if ph == 0:
+            clr = 'red'
+        if ph == 1:
+            clr = 'blue'
+        if ph == 2:
+            clr = 'green'
+        if ph == 3:
+            clr = 'yellow'
+        for kbar_idx, kbar in enumerate(kbar_vals):
+            dat = distribution[ph,kbar_idx]
+            nonnans =np.sum(~np.isnan(dat))
+            
+            if dat[~np.isnan(dat)].size == 0:
+                continue
+
+            this_kbar_val = np.ones_like(dat)*kbar            
+            x.append(this_kbar_val[~np.isnan(dat)].tolist())
+            y.append(beta_vals[~np.isnan(dat)].tolist())
+            z.append(dat[~np.isnan(dat)].tolist())
+                
+    plt.scatter(x,y,z)
+    plt.savefig(f'{outdir}/contrast_val_lookup.png')
+    plt.close('all')
+
+    plt.figure(figsize=(10,10))
+    #diff = np.reshape(result['contrast_via_gamma_fit_per_bin_per_bunch'] - result['contrast_per_bin_per_bunch'], -1)
+
+    plt.plot(np.arange(diff.size), diff)
+    plt.savefig(f'{outdir}/contrast_val_lookup_diff.png')
+    plt.close('all')
+
+    
+            
+    
+
 
 
 save_result_to_files(this_result)

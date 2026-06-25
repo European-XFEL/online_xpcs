@@ -1,4 +1,5 @@
 import numpy as np
+import time
 
 def qMaskToqList(qMask, numBins): 
     '''
@@ -128,4 +129,65 @@ def allocate_output_memory(numqBins, timeDimension):
     output['photonHist'] = np.zeros(shape=(16,)).astype(np.uint32)
 
     return output
+
+from scipy.special import gamma
+def Binomial_Gamma_Dist(kbar, ph, beta):
+    M = 1/beta
+    try:
+        P_k = gamma(ph+M)/(gamma(M)*gamma(ph+1)) * (1+M/kbar.reshape(-1))**(-ph)*(1+kbar.reshape(-1)/M)**(-M)
+    except:
+        P_k = -1
+
+    return P_k
+
+
+def preperation_for_finalize():
+    time_to_preperation_for_finalize = time.perf_counter()
+    # 1. Define lookup axes (must be sorted in ascending order)
+    
+    def my_kbar_linspace(min = 0.0001, max = 5):
+        current_val=min
+        result = list()
+        result.append(min)
+
+        def stepsize(val):
+            '''
+            define step for current value:
+            '''
+            if val < 0.001:
+                return 0.0001
+            if val < 0.01:
+                return 0.001
+            if val < 0.1:
+                return 0.01
+            if val < 1:
+                return 0.02
+            if val < 10:
+                return 0.1
+        
+        while current_val < max:
+            step = stepsize(current_val)
+            current_val+=step
+            result.append(current_val)
+        
+        return np.array(result) 
+        
+    kbar_values = my_kbar_linspace()
+    contrast = np.arange(0.0005, 1.15, 0.0005)
+
+    data_matrix = np.zeros(shape=(4,kbar_values.size,contrast.size),
+                           dtype=np.float32)     
+    print(data_matrix.shape)             
+    for ph in range(4):       
+        for kbar_idx, kbar_val in enumerate(kbar_values):
+            for cont_idx, cont_val in enumerate(contrast):
+                data_matrix[ph,kbar_idx,cont_idx] \
+                    = Binomial_Gamma_Dist(kbar_val, ph, cont_val)
+    
+    print("time_to_preperation_for_finalize", time.perf_counter() - time_to_preperation_for_finalize)
+    return {
+        'kbar_values' : kbar_values,
+        'contrast_values' : contrast,
+        'distribution' : data_matrix
+    }
 
