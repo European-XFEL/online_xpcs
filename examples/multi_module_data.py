@@ -28,21 +28,22 @@ agipd_module_names_Q1 = ('Q1M1', 'Q1M2', 'Q1M3', 'Q1M4')
 agipd_module_names_Q2 = ('Q2M1', 'Q2M2', 'Q2M3', 'Q2M4')
                       
 # the agipd can take up to 352 images with e.g. 220 ns spacing
-# lets take 96 here.
 timeDimension = 352
-# the pixel dimensions are
+# the pixel dimensions of the agipd are
 slowScanDim = 512
 fastScanDim = 128
 
-# lets assume the xray is set up to run at a repetition rate, e.g. bunch spacing that makes
-# every second memory cell of the detector contain diffraction data, every other is essentially 
+# to show case what we can do with this package, 
+# lets assume the xray is set up to run at a repetition rate, e.g. bunch spacing, that makes
+# every second timestep of the detector data contain diffraction data, every other is essentially 
 # just a dark, and we dont want to include that in the data analysis
-lit_frames = np.arange(1,timeDimension,2, dtype=np.uint32)
-index_of_bad_memory_cell_of_detector = np.where(lit_frames == 31)[0]
-# we know that memory cell at index 31 is bad, so, we remove that from the
-# list of lit frames that we want to use
-lit_frames = np.delete(lit_frames,index_of_bad_memory_cell_of_detector)
-print('lit_frames', lit_frames)
+# we can specify a vector of which images of the data we want
+timeslices = np.arange(1,timeDimension,2, dtype=np.uint32)
+index_of_bad_timeslice_of_detector = np.where(timeslices == 31)[0]
+# we know that timeslice of index 31 is always bad, so, we remove that from the
+# list of timeslices that we want to use
+timeslices = np.delete(timeslices,index_of_bad_timeslice_of_detector)
+print('timeslices', timeslices)
 
 # lets generate data with this photon energy
 photonEnergy = 9.2 
@@ -57,12 +58,12 @@ def generateTestDataForUniqueIds(
     testData= dict()
 
     for unique_id in uniqueStrIds:
-        # this generates a dictionary with 4 entries, 
+        # this generates a dictionary
         # each has as a value a np array of type float32 
         # with shape (timeDimension, slowScanDim, fastScanDim)
-        # here filled with values from  0 ... 7 *photonEnergy 
+        # here filled with values from  (0 ... 7) *photonEnergy 
         # with some gaussian noise ontop
-        # and, additionally, NaN-values. 
+        # and, additionally, NaN-values, and values below 0 and above 31 photons 
         # this is simulating a distribution of values that would be present
         # at a low photon count XPCS experiment at, e.g., MID
         # Note that it is important for the online_xpcs package that the data
@@ -73,22 +74,22 @@ def generateTestDataForUniqueIds(
                 timeDim=timeDimension,
                 slowScanDim=slowScanDim,
                 fastScanDim=fastScanDim,
-                photonEnergy=photonEnergy)
+                photonEnergy=photonEnergy,
+                chanceOfPhotonPerPixel=0.04)
         testData[unique_id] = generatedData
-            
-
         # in a real use case, this data naturally comes from the detector
         # or an (online) calibration pipeline. 
     
     return testData
 
+# prepare a dict that will have
+# the data for a short time series
 timeseries_test_data_Q1 = dict()
 timeseries_test_data_Q2 = dict()
 
 random_timestamp = 1221874
-
 timestamps = range(random_timestamp, random_timestamp+3)
-print("timestamps: ", timestamps)
+
 for timestamp in timestamps:
 
     timeseries_test_data_Q1[timestamp]\
@@ -117,7 +118,7 @@ numRois = 8
 # annuli around a corner of the array.
 # the generate_example_roi_array makes this easy for us
 # in reality we generate rois based off of e.g. 
-# q values of the pixels
+# q values of the pixels on the detector
 
 square_roi_array = example_xpcs.generate_example_roi_array(slowScanDim, 
                                                      4*fastScanDim, 
@@ -144,8 +145,6 @@ for key, roi in ROIs_Q1.items():
 # and has dimension 
 # (slowScanDim, fastScanDim)  - the same as the dimensions
 # of the expected data that this detector module will receive
-
-
     
 ############################
 ### STEP 1) ONLINE XPCS STEPS BEFORE ACTUAL COMPUTATION OF THE TTCF
@@ -154,16 +153,14 @@ for key, roi in ROIs_Q1.items():
 ## 1.A) ALLOCATE MEMORY 
 # for each detector module we need to allocate memory
 # this needs to be done only once (no matter how much data 
-# we subsequently want to analyze from that detector modules)
-
+# we subsequently want to process from that detector modules)
 
 preparation_Q1 = dict()
 for unique_id in agipd_module_names_Q1:
     preparation_Q1[unique_id] = \
         online_xpcs.preparation( \
             timeDimension,
-            slowScanDim,
-            fastScanDim,
+            slowScanDim*fastScanDim,
             numRois,
             ROIs_Q1[unique_id])
 
@@ -172,8 +169,7 @@ for unique_id in agipd_module_names_Q2:
     preparation_Q2[unique_id] = \
         online_xpcs.preparation( \
             timeDimension,
-            slowScanDim,
-            fastScanDim,
+            slowScanDim*fastScanDim,
             numRois,
             ROIs_Q2[unique_id])
 
@@ -199,27 +195,27 @@ for timestamp in timestamps:
     # memory allocation does not change with the number of data that it processed
     # at once, in this scenraio, data from 4 different detector modules
     time_to_allocate = time.perf_counter()
-    output_memory_Q1 = online_xpcs.allocate_output_memory(numRois, lit_frames.size)
+    output_memory_Q1 = online_xpcs.allocate_output_memory(numRois, timeslices.size)
     print(f'time_to_allocate {time.perf_counter() - time_to_allocate}')
 
     # initialize a dict to put the meta data that get from processing 
     # (timing information)
     meta_data_Q1 = dict()
     
-    # iterate over the modules in the quadrant
+    # iterate over the detector module data in the quadrant
     for unique_id in agipd_module_names_Q1:
         meta_data_Q1[unique_id] = \
             online_xpcs.compute_ttcf_from_non_photonized_float_data( \
                 Q1_data[unique_id], # detector data
                 photonEnergy,       # photon energy
                 preparation_Q1[unique_id],  # preperation data
-                output_memory_Q1,           # output 
-                lit_frames)                 # lit frames
+                output_memory_Q1,           # output memory 
+                timeslices)                 # timeslices
 
 
     ## FOR Q2
     Q2_data = timeseries_test_data_Q2[timestamp]
-    output_memory_Q2 = online_xpcs.allocate_output_memory(numRois, lit_frames.size)
+    output_memory_Q2 = online_xpcs.allocate_output_memory(numRois, timeslices.size)
     meta_data_Q2 = dict()
 
     for unique_id in agipd_module_names_Q2:
@@ -229,7 +225,7 @@ for timestamp in timestamps:
                 photonEnergy,   
                 preparation_Q2[unique_id],
                 output_memory_Q2,
-                lit_frames)
+                timeslices)
 
 
     # combine and finalize the xpcs result

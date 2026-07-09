@@ -25,14 +25,15 @@ void compute_normalized_two_time_correlation_impl(
 
 
 void computeXPCS_onlinemid(
-    float *panelData,
-    unsigned int *lit_frames,
-    int num_lit_frames,
-    short numBunches,
+    float *data,
+    short timeDimension,
+    std::uint32_t pixelDimension,
+    unsigned int *timeslices,
+    int timeslicesDimension,
     float photonEnergy,
-    std::int8_t *qbin,
-    unsigned int *qbin_list,
-    std::int8_t numBins,
+    std::int8_t *roi,
+    unsigned int *roi_list,
+    std::int8_t numROIs,
     unsigned int *ttc_out,
     unsigned int *s_out,
     unsigned int *count_out,
@@ -165,16 +166,16 @@ private:
     };
 };
 
-template <typename T>
-SparseDataShape tranposePhotonizeSparsify(
-    task_thread_pool::task_thread_pool &pool, // threadpool
-    const T *panelData,                       // data of detector in units [keV] of shape < numBunches x slow scan dim x fast scan dim > Note Slow Scan Dim and Fast Scan Dim are hardcoded to be 512 x 128, i.e. for AGIPD
-    short numBunches,                         // number of bunches
-    std::uint16_t *memoryForSparse,           // the memory where to put the sparsified data
-    int size,                                 // size of the memort for sparse, this is checked with a hardcoded expected size.
-    float photonEnergy,                       // photon energy in [keV]
-    std::int8_t *qbin                         // bin mask data of shape <slow scan dim x fast scan dim> with value -1 (ignore) and 0... numBins -1
-) {};
+//template <typename T>
+//SparseDataShape tranposePhotonizeSparsify(
+//    task_thread_pool::task_thread_pool &pool, // threadpool
+//    const T *panelData,                       // data of detector in units [keV] of shape < numBunches x slow scan dim x fast scan dim > Note Slow Scan Dim and Fast Scan Dim are hardcoded to be 512 x 128, i.e. for AGIPD
+//    short numBunches,                         // number of bunches
+//    std::uint16_t *memoryForSparse,           // the memory where to put the sparsified data
+//    int size,                                 // size of the memort for sparse, this is checked with a hardcoded expected size.
+//    float photonEnergy,                       // photon energy in [keV]
+//    std::int8_t *qbin                         // bin mask data of shape <slow scan dim x fast scan dim> with value -1 (ignore) and 0... numBins -1
+//) {};
 
 template <typename T>
 SparseDataShape tranposePhotonizeSparsify(
@@ -493,6 +494,9 @@ SparseDataShape tranposePhotonizeSparsify(
 
     return SparseDataShape{fastDim, outSlowDim, slowBlockNum};
 }
+
+
+
 
 template <typename T>
 SparseDataShape tranposePhotonizeSparsify(
