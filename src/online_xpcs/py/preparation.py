@@ -61,11 +61,11 @@ def preparation( \
     '''
     input:
         timeDimension : integer, timedimension of input data within which the correlation will be made
-        pixelDimension : integer, number of pixel per image.
-        numROIs: number of Regions of Interest for whic the pixels correlation will be averaged
-        roiMask:  array of size pixelDimension of type int8 with values :  -1 masked, 0, 1, 2, .. numRois - 1
-
+        pixelDimension : integer, number of pixel per image., e.g. slowscanDim * fastScanDim
+        numROIs: number of Regions of Interest for which the pixels correlation will be averaged
+        roiMask:  array of size pixelDimension of type int8 with values :  -1 masked, 0, 1, 2, .. numROIs - 1
     '''
+
     if timeDimension > 2047:
         print("online_xpcs ERROR in preparation(): timeDimension \
               can not be bigger than 2047")
@@ -105,7 +105,8 @@ def allocate_output_memory(numRois, timeslicesDimension):
     alloacte output memory, used as memory 
     used as argument for 'output memory' in function call for
     'compute_ttcf_from_non_photonized_float_data'
-    Note that the timeDimension here is 
+    Note that the timesliceDimension here is the number of timeslices that shall be used
+    from the detector data
     '''
     
     output = dict()     
