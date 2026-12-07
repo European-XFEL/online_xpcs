@@ -598,13 +598,23 @@ def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
               result['normalizedLitFrames'])
 
     if patternInfo is not None:
-        fill = np.nan
         result['ttc']\
-            = make_new_matrix(patternInfo, result['ttc'], fill)
+            = make_new_matrix(
+                patternInfo, 
+                result['ttc'], 
+                ttcfFillValue)
+        
         result['ttc_off']\
-              = make_new_matrix(patternInfo, result['ttc_off'], fill)
+              = make_new_matrix(
+                  patternInfo, 
+                  result['ttc_off'], 
+                  ttcfFillValue)
+        
         result['ttc_on_minus_off']\
-              = make_new_matrix(patternInfo, result['ttc_on_minus_off'], fill)
+              = make_new_matrix(
+                  patternInfo, 
+                  result['ttc_on_minus_off'], 
+                  ttcfFillValue)
 
     result['photon_histogram_per_bin_per_bunch'] \
         = result['timeresolved_photon_count_per_roi'][:,:,1:]
