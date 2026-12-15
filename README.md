@@ -6,11 +6,16 @@ install via
 pip install .
 ```
 
-a minimal example and an example that essentially is the analysis procedure at MID can be found in '/examples/minimal_example.py' and '/examples/multi_module_data.py'
+
+a minimal example and an example that essentially is the analysis procedure at MID can be found in 
+```
+'/examples/minimal_example.py'
+'/examples/multi_module_data.py'
+```
 
 the output of an analysis gives a python dictionary with the following keys:
 
-
+```
 'ttc'
 'ttc_off'
 'ttc_on_minus_off'
@@ -37,3 +42,4 @@ the output of an analysis gives a python dictionary with the following keys:
 'photon_probability_total'
 'photon_probability_per_bin'
 'photon_probability_per_bin_per_bunch'
+```
