@@ -1,5 +1,11 @@
 This is a python package that contains the analysis code used at the MID instrument at the European XFEL to perform xpcs analysis in real time.
 
+install via
+
+```
+pip install .
+```
+
 a minimal example and an example that essentially is the analysis procedure at MID can be found in '/examples/minimal_example.py' and '/examples/multi_module_data.py'
 
 the output of an analysis gives a python dictionary with the following keys:
