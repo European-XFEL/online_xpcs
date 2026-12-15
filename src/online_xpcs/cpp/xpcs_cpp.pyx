@@ -21,7 +21,7 @@ cdef extern from "numpy/arrayobject.h":
     void PyArray_ENABLEFLAGS(np.ndarray arr, int flags)
 
 cdef extern from "xpcs_impl.h":
-    void computeXPCS_onlinemid(float*&, unsigned int*&, int, short&, float&, int8_t*&, unsigned int*&, int8_t&, unsigned int*&, unsigned int*&, unsigned int*&, unsigned int*&, unsigned int*&, short&, uint16_t*&, bool&, uint16_t*&, int&, unsigned int*&, unsigned int*&, float*&)
+    void computeXPCS_onlinemid(float*&, uint32_t, short&, unsigned int*&, int,  float&, int8_t*&, unsigned int*&, int8_t&, unsigned int*&, unsigned int*&, unsigned int*&, unsigned int*&, unsigned int*&, short&, uint16_t*&, bool&, uint16_t*&, int&, unsigned int*&, unsigned int*&, float*&)
     void hello_world_cpp()
     void compute_normalized_two_time_correlation_impl(uint32_t, uint32_t, uint32_t*&, uint32_t*&,uint32_t*&,uint32_t*&, float*&)
     
@@ -36,12 +36,12 @@ cpdef hello_world_cython():
 
 
 cpdef doXPCS_onlinemid(
-    np.ndarray[np.float32_t, ndim=3] panelData, 
-    np.ndarray[np.uint32_t, ndim=1] lit_frames,
-    float photonEnergy, 
-    np.ndarray[np.int8_t, ndim=2] qbin, 
-    np.ndarray[np.uint32_t, ndim=2] qbin_lists,  # dim  numBins x 512*128+1
-    np.ndarray[np.uint32_t, ndim=2] out_ttc_packed,
+    np.ndarray[np.float32_t, ndim=2] data, # shape: timeDimension x pixelDimension
+    np.ndarray[np.uint32_t, ndim=1] timeslices, # shape: timeslicesDimension
+    float photonEnergy,   # 
+    np.ndarray[np.int8_t, ndim=1] roi,  # shape: pixelDimension with roinumbers (-1 masked, 0, 1,, ... numRois)
+    np.ndarray[np.uint32_t, ndim=2] roiaslist,  # dim  numrois x (pixelDimension+1)
+    np.ndarray[np.uint32_t, ndim=2] out_ttc_packed,   #
     np.ndarray[np.uint32_t, ndim=2] out_s,
     np.ndarray[np.uint32_t, ndim=1] out_count,
     np.ndarray[np.uint32_t, ndim=1] photonHist,
@@ -49,19 +49,20 @@ cpdef doXPCS_onlinemid(
     np.ndarray[np.uint16_t, ndim=1] sparseCurrentTrain,
     bool doOffCorrelation,
     np.ndarray[np.uint16_t, ndim=1] sparsePreviousTrain,
-    int sparseMemSize,
+    int sparseMemSize,    
     np.ndarray[np.uint32_t, ndim=3] out_off_ttc,
     np.ndarray[np.uint32_t, ndim=2] out_off_s,
     np.ndarray[np.float32_t, ndim=1] timing):
-    
+
     computeXPCS_onlinemid(
-        &panelData[0,0,0], 
-        &lit_frames[0],
-        lit_frames.size,
-        panelData.shape[0], 
+        &data[0,0], 
+        data.shape[0], 
+        data.shape[1],
+        &timeslices[0],
+        timeslices.size,
         photonEnergy, 
-        &qbin[0,0], 
-        &qbin_lists[0,0],
+        &roi[0], 
+        &roiaslist[0,0],
         out_ttc_packed.shape[0],
         &out_ttc_packed[0,0], 
         &out_s[0,0], 

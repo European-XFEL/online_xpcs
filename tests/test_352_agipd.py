@@ -86,8 +86,7 @@ def call_cpp_implementation(data, photonEnergy, rois, numRois,lit_frames):
 
     online_xpcs_prepartion = online_xpcs.preparation( \
             data_c.shape[0],
-            data_c.shape[1],
-            data_c.shape[2],
+            data_c.shape[1]*data_c.shape[2],
             numRois,
             rois_c)
 
@@ -137,12 +136,7 @@ test_data = example_xpcs.generateTestData(
     sigma=0.16)
 
 
-lit_frames = np.arange(1,timeDim,2, dtype=np.uint32)
-index_of_bad_memory_cell_of_detector = np.where(lit_frames == 31)[0]
-# we know that memory cell at index 31 is bad, so, we remove that from the
-# list of lit frames that we want to use
-lit_frames = np.delete(lit_frames,index_of_bad_memory_cell_of_detector)
-print('lit_frames', lit_frames)
+lit_frames = np.arange(timeDim, dtype=np.uint32)
 
 
 # make ROIs:
@@ -180,7 +174,7 @@ def test_pixel_count_per_bin():
     key = 'count'
     python_ref_val = result_python_reference[key]
     
-    key = 'pixel_count_per_bin'
+    key = 'number_of_pixel_per_bin'
     cpp_ref_val = finalized_output_online[key]
     assert np.array_equal(python_ref_val, cpp_ref_val)
 
@@ -214,7 +208,7 @@ def test_bin_bunch_resolved_count():
     python_ref_val2 = result_python_reference[key][:,:,1:]
     cpp_ref_val2 = result_online[key][:,:,1:]
     assert np.array_equal(python_ref_val2, cpp_ref_val2)
-    
+
 def test_correlation_before_unpacked():
     key = 'TTCF'
     python_ref_val = result_python_reference[key]
@@ -259,7 +253,6 @@ def test_ttcf_computation():
         result_online['sum'], 
         result_online['sum'], 
         result_online['count'])
-    
     
     assert np.allclose(
         np.triu(TTCF_from_online,k=1), 
