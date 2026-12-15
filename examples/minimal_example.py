@@ -31,7 +31,7 @@ fastScanDim = 256
 # (0, 1, ... 7) * photonEnergy
 
 photonEnergy = 9.2 
-generatedData = example_xpcs.generateTestData(
+detectorData = example_xpcs.generateTestData(
         timeDim=timeDimension,
         slowScanDim=slowScanDim,
         fastScanDim=fastScanDim,
@@ -47,7 +47,7 @@ generatedData = example_xpcs.generateTestData(
 # the package allows to specify which timeslices of the data
 # should be used in the computation, 
 # e.g. the detector might be such that the first image
-# e.g. generatedData[0,:,:] always is unusable due to 
+# e.g. detectorData[0,:,:] always is unusable due to 
 # hardware issues or whatever,
 # hence, we could want that only a subset of all
 # 100 timeslices should be used
@@ -55,9 +55,9 @@ timeslices = np.arange(1,100, dtype=np.uint32)
 print('timeslices', timeslices)
 # we thus only use time data with index 1, 2, 3, ... 99.
 # of course one could do
-# generatedData = generatedData[timeslices]
+# detectorData = detectorData[timeslices]
 # however, this makes an unnecessary copy and
-# is realy slow for online purposes, therefore
+# is significantly too slow for online purposes, therefore
 # the package allows to pass 'timeslices' 
 # which will properly cut out the data when the
 # ttcf is actually computed
@@ -75,19 +75,19 @@ print('timeslices', timeslices)
 
 ## lets generate 8 rois
 numRois = 8
-roi = example_xpcs.generate_example_roi_array(slowScanDim, 
+roiMask = example_xpcs.generate_example_roi_array(slowScanDim, 
                                                      fastScanDim, 
                                                      numRois).astype(np.int8)
 
 
-print("ROI count ", np.unique_counts(roi))
+print("ROI count ", np.unique_counts(roiMask))
 
 # Note that it is important that ROIs are an np array of type int8
 # and has dimension 
 # (slowScanDim, fastScanDim)  - the same as the dimensions
 # of the expected data that this detector module will receive.
 # Each pixel is assigned either a value from '0' to 'numRois-1'
-# in which case it belongs to a roi
+# in which case it belongs to a roi.
 # if a pixel has value '-1' then it is not included in a ROI, i.e.
 # essentially masked.
 # e.g. roi = np.zeros((slowScanDim, fastScanDim), dtype=np.int8)
@@ -107,7 +107,7 @@ preparation = \
         timeDimension, # time dimension of the data (100)
         slowScanDim*fastScanDim, # pixelDimension of the detector
         numRois, # number of ROIs
-        roi) # roi array of size  'slowScanDim*fastScanDim'
+        roiMask) # roi array of shape  '(slowScanDim,fastScanDim)'
 
 #############################
 ### STEP 2) Process data:
@@ -117,11 +117,10 @@ preparation = \
 # we need to allocate output memory
 output_memory = online_xpcs.allocate_output_memory(numRois, timeslices.size)
     
-# iterate over the detector module data in the quadrant
-    
+
 meta_data = \
     online_xpcs.compute_ttcf_from_non_photonized_float_data( \
-        generatedData,  # detector data
+        detectorData,  # detector data
         photonEnergy,   # photon energy
         preparation,    # preperation data
         output_memory,  # output memory 
@@ -131,17 +130,28 @@ output = online_xpcs.FinalizeFromOutputList(
         [output_memory])
 
 
+
+
+
+
+
+# here we call the python implementation reference
 time_for_python_ref = time.perf_counter()
 
-pyth_res = online_xpcs.compute_ttcf_from_non_photonized_data_pythonreference(generatedData,
+pyth_res = online_xpcs.compute_ttcf_from_non_photonized_data_pythonreference(detectorData,
                               photonEnergy,
-                              roi,
+                              roiMask,
                               numRois,
                               lit_frames=None)
 
 time_for_python_ref = time.perf_counter() - time_for_python_ref
+## end of python reference
 
 ########## END OF ANALYSIS,
+
+
+
+
 
 ## WHAT FOLLOWS IN THIS EXAMPLE IS FUNTIONS TO PLOT
 

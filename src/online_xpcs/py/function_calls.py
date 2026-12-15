@@ -401,11 +401,7 @@ def compute_ttcf_from_non_photonized_float_data( \
         print("Error in online xpcs, preperation shape is {online_xpcs_preparation['shape']}")
         print("But the data.shape is {data.shape}. They must be equal")
         return None
-    
-
-    
-    
-
+ 
     time_python_call = time.perf_counter()
 
     if (data.dtype != np.float32):
@@ -462,9 +458,9 @@ def compute_ttcf_from_non_photonized_float_data( \
 
 def makeMetadata(metadata):
     return {
-        'timeToTranposePhotonizeSparsify_cpp' : metadata[0] * 0.000001,
-        'timeToDoTTCFFromSparseData_cpp' : metadata[1] * 0.000001, # time in seconds
-        'timeToCallTTCFFunction_py' : metadata[2], # time in seconds
+        'timeToTranposePhotonizeSparsify_cpp' : metadata[0] * 0.000001, #time in milli seconds
+        'timeToDoTTCFFromSparseData_cpp' : metadata[1] * 0.000001, # time in milli seconds
+        'timeToCallTTCFFunction_py' : metadata[2], # time in mill seonds
     }
 
 
@@ -524,7 +520,7 @@ def make_new_matrix(ttcfadaptation_info, oldMatrix, fill):
     return newMatrix
 
 
-def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
+def FinalizeFromOutputList(outputList, ttcfFillValue = np.nan):
     '''
     ttcfFillValue: in case of lit frames being unevenly spaced, the ttcf is filled 
     with this value for missing data.
@@ -634,8 +630,7 @@ def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
     result['photon_count_per_bin_per_bunch'] \
         = result['timeresolved_photon_count_per_roi'][:,:,0]
     
-    result['histogram_0_to_9'] = result['photonHist'][:10]
-    
+    result['photons_histogram_0_to_9'] = result['photonHist'][:10]    
     result['total_num_photons_above_9'] = result['photonHist'][10]
     result['total_num_photons'] = result['photonHist'][11]
 
@@ -648,11 +643,6 @@ def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
     result['number_of_pixel_per_bin'] = result.pop('count')
     result['number_of_pixel_total'] = np.sum(result['number_of_pixel_per_bin'])
 
-<<<<<<< HEAD
-    # kbar = photons/pixel
-=======
-    
->>>>>>> 873f9807e8a432b7df472f52eb08cc3398d13bfd
     result['kbar_total'] = 0
     result['kbar_per_bin'] = np.zeros((numBins,))
     result['kbar_per_bin_per_bunch'] = np.zeros((numBins,numBunches))
@@ -660,7 +650,7 @@ def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
     # photon probability
     # all rois, 0 to 9
     result['photon_probability_total'] \
-        = np.zeros_like(result['histogram_0_to_9'])
+        = np.zeros_like(result['photons_histogram_0_to_9'])
     # per bin for 1, 2, and 3 photons
     result['photon_probability_per_bin'] = np.zeros((numBins, 3))
     # per bin per bunch for 1, 2, and 3 photons
@@ -674,7 +664,7 @@ def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
                 / total_num
     
         result['photon_probability_total'] \
-            = result['histogram_0_to_9'] \
+            = result['photons_histogram_0_to_9'] \
                 / total_num
     
     for binNr in range(numBins):
@@ -698,38 +688,37 @@ def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
         
 
     
-    # compute single shot speckle contrast
-    time_to_fit = time.perf_counter()
-    result['contrast_via_gamma_fit_per_bin'] \
-        = compute_single_shot_contrast_python_ref(
-            result['photon_probability_per_bin'],
-            result['kbar_per_bin']
-        )
-    print("time_to_fit", time.perf_counter()-time_to_fit)
+    ## compute single shot speckle contrast
+    #time_to_fit = time.perf_counter()
+    #result['contrast_via_gamma_fit_per_bin'] \
+    #    = compute_single_shot_contrast_python_ref(
+    #        result['photon_probability_per_bin'],
+    #        result['kbar_per_bin']
+    #    )
+    #print("time_to_fit", time.perf_counter()-time_to_fit)
+#
+    #time_to_fit = time.perf_counter()
+    #result['contrast_via_gamma_fit_per_bin_per_bunch'] \
+    #    = compute_single_shot_contrast_python_ref(
+    #        result['photon_probability_per_bin_per_bunch'],
+    #        result['kbar_per_bin_per_bunch']
+    #    )
+    #
+    ## TEST
+    #time_to_fit = time.perf_counter()
+    #
+    #result['contrast_estimate_per_bin_per_bunch'] = compute_single_shot_contrast(preperation,
+    #        result['photon_probability_per_bin_per_bunch'],
+    #        result['kbar_per_bin_per_bunch']
+    #    )
+    #
+    #result['contrast_estimate_per_bin'] = compute_single_shot_contrast(preperation,
+    #    result['photon_probability_per_bin'],
+    #    result['kbar_per_bin']
+    #)
 
-    time_to_fit = time.perf_counter()
-    result['contrast_via_gamma_fit_per_bin_per_bunch'] \
-        = compute_single_shot_contrast_python_ref(
-            result['photon_probability_per_bin_per_bunch'],
-            result['kbar_per_bin_per_bunch']
-        )
-    
-    # TEST
-    time_to_fit = time.perf_counter()
-    
-    result['contrast_estimate_per_bin_per_bunch'] = compute_single_shot_contrast(preperation,
-            result['photon_probability_per_bin_per_bunch'],
-            result['kbar_per_bin_per_bunch']
-        )
-    
-    result['contrast_estimate_per_bin'] = compute_single_shot_contrast(preperation,
-        result['photon_probability_per_bin'],
-        result['kbar_per_bin']
-    )
-
-    print("time_to_fit lookup", time.perf_counter()-time_to_fit)
-
-    
+    #print("time_to_fit lookup", time.perf_counter()-time_to_fit)
+   
 
     del result['sum']
     del result['sum_cross']
@@ -739,7 +728,7 @@ def FinalizeFromOutputList(preperation, outputList, ttcfFillValue = np.nan):
     del result['TTCF_cross']
     
     result['time_to_finalize'] = time.perf_counter()-time_to_finalize
-    print("photon count self consistent", result['total_num_photons'] == np.sum(result['photon_count_per_bin_per_bunch']))
+    #print("photon count self consistent", result['total_num_photons'] == np.sum(result['photon_count_per_bin_per_bunch']))
     
     return result
     
@@ -758,173 +747,3 @@ def unpack_ttc_on_packed(packed, numBunches, numBins):
         unpacked[:,(i+i*numBunches+1):(i+i*numBunches+packed_row_length)] = row_i_from_packed[:,1:]
     unpacked = unpacked.reshape(numBins, numBunches, numBunches)
     return unpacked
-
-
-def collect_xpcs_output_to_result(xpcs_output_list, train_id = 0, delta_t = 1, litFrames=None):
-    
-    '''
-    
-    litFrames: ordered index list of lit frames from the agipd, e.g. [1, 3, 5, 7, 11, 13, 15] (note 9 missing, this is for the Guest and Girelli in beginning Mai 2026)
-
-
-
-    TIMING INFO:  ttc and off coreelation computation is taking long ca 5 ms per task.
-
-    computes the final xpcs results from a list of xpcs_output_dict provided from the onlinexpcsutils.compute_xpcs_from_detector_data_list function
-    [(group number, xpcs_result),  (group number, xpcs_result), ... ]
-    
-    input: list of xpcs output dict, e.g., one from each module in a multimodule detector
-    output: a dictionary with the following fields:
-
-        ['numBins']
-            : integer stating the number of bins 
-        ['numBunches']
-            : integer stating the number of bunches
-        ['ttc'] 
-            : np array of shape  (numBins, numBunches, numBunches)
-            : the two time auto correlation of the data for each qbin
-            : each (_, numBunches, numBunches) sub-matrix in is upper triangular, 
-            : the rest, including the diagonal is set to zeros
-            : (this is because the full ttc matrix is symmetric, so we dont need the entire matrix)
-        ['ttc_off'] 
-            : np array of shape  (numBins, numBunches, numBunches)
-            : the two time cross correlation of the data with the 
-            : 'memoryForOffCorrelation' provided into the 
-            : compute_xpcs_from_detector_data_list function     
-            : each (_, numBunches, numBunches) sub-matrix in is upper triangular,
-            : the rest, including the diagonal is set to zeros
-            : (this is because the full ttc off corelation matrix is symmetric, 
-            : so we dont need the entire matrix)
-        ['photon_histogram_per_bin_per_bunch'] 
-            : np array of shape  (numBins, numBunches, 10)  
-            : photon count histrogram for 0 to 9 photons
-            : for each bin and ech bunch
-        ['photon_count_per_bin_per_bunch'] 
-            : np array of shape  (numBins, numBunches)
-            : count of all photons within each bin and each bunch
-        ['number_of_pixel_per_bin']
-            : np array of shape  (numBins)
-            : count of the number of pixels used for each bin
-        ['number_of_pixel_total']
-            : integer number
-            : count the total number of pixel used 
-            : sum of elements in (number_of_pixel_per_bin)
-        ['kbar_total']
-            : floating point number
-            : number of photons per pixel for the processed images
-        ['kbar_per_bin_per_bunch']
-            : np array of shape (numBins, numBunches)
-            : number of photons per pixel for each bin and each bunch
-        ['photon_count_probability_per_bin_per_bunch']
-            : np array of shape (numBins, numBunches, 10)
-            : photon count probability for 0 - 9 photons for each bin and each bunch
-        ['g2']
-            : np array of shape (numBins, numBunches-1)
-            : g2 function, i.e., the result of summing the ttc along the off diagonals
-        ['g2_off']
-            : np array of shape (numBins, numBunches-1)
-            : g2 function, i.e., the result of summing the ttc along the off diagonals
-        ['module_specific']
-            : a dict contain the panel numbers as keys, and values being the following:
-                ['nr_nans']                         : number of entire pixel mem cell rows that are excluded due to nans                  (these are excluded from ttc)
-                ['nr_below_threshold']              : number of entire pixel mem cell rows that are excluded due to photon count below -1 (these are excluded from ttc)
-                ['nr_above_threshold']              : number of entire pixel mem cell rows that are excluded due to photon count above 50 (these are excluded from ttc)
-                ['num_photons']                     : number of photons counted
-                ['photon_count_between_10_and_50']  : number of counts of photons between 10 and 50
-                ['photon_hist']                     : count of photons from 0 to 9
-    '''
-
-    time_to_collect_xpcs_output_to_result = time.time()
-    if isinstance(xpcs_output_list, tuple):
-        print("WARNING automatic list conversion from tuple in collect_xpcs_output_to_result:")
-        xpcs_output_list = [xpcs_output_list]
-
-    # did we actually get some data?
-    if len(xpcs_output_list) == 0:
-        #print("ERROR when calling collect_xpcs_output_to_result:")
-        #print("xpcs_output_list has lenght zero")
-        return dict()
-    
-    
-    ttc_on_unpacked = unpack_ttc_on_packed(sum_xpcs_output['TTC_on_packed'], sum_xpcs_output['numBunches'], sum_xpcs_output['numBins'])
-    
-    def compute_normalized_two_time_correlation_float(correlation, sum_x, sum_y, count):
-        sum_prod = sum_x[:,:,None] * sum_y[:,None,:]
-        sum_prod[sum_prod ==0 ] = 1
-        normalized_two_time_correlation = np.divide(count[:,None,None].astype(np.float64) * correlation.astype(np.float64), sum_prod.astype(np.float64),dtype=np.float64)
-        return normalized_two_time_correlation.astype(np.float32)
-    
-    
-    # this is upper triangular (as the two time correlation of the data with itself is a symmetric matrix we dont loose information here)
-    xpcs_result['ttc'] = compute_normalized_two_time_correlation_float(ttc_on_unpacked, sum_xpcs_output['s_on'], sum_xpcs_output['s_on'] , sum_xpcs_output['count'])
-    # this is a full matrix (non symmetric since this is the off correlation)
-    ttc_off = compute_normalized_two_time_correlation_float(sum_xpcs_output['TTC_off'], sum_xpcs_output['s_on'], sum_xpcs_output['s_off'], sum_xpcs_output['count'])
-    
-    # make the symmetric off correlation
-    off_mean = 0.5 * (ttc_off + np.transpose(ttc_off, (0, 2, 1)))
-    # store the upper triangular part only
-    xpcs_result['ttc_off'] = np.triu(off_mean, k=1)
-    xpcs_result['ttc_on_minus_off'] = xpcs_result['ttc'] - xpcs_result['ttc_off']
-    
-
-    
-    # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
-
-
-    xpcs_result['photon_histogram_per_bin_per_bunch'] = sum_xpcs_output['photonHistPerBunch'][:,:,1:]
-    xpcs_result['photon_count_per_bin_per_bunch'] = sum_xpcs_output['photonHistPerBunch'][:,:,0]
-    
-    xpcs_result['number_of_pixel_per_bin'] =  sum_xpcs_output['count']
-    xpcs_result['number_of_pixel_total'] = np.sum(sum_xpcs_output['count'])
-    
-    # kbar = photon/pixel
-    if ((xpcs_result['number_of_pixel_total']) == 0):
-        xpcs_result['kbar_total'] = 0
-    else:
-        xpcs_result['kbar_total'] = total_number_of_photons / (xpcs_result['number_of_pixel_total']*sum_xpcs_output['numBunches'])
-    
-    xpcs_result['kbar_per_bin_per_bunch'] = np.zeros((sum_xpcs_output['numBins'],sum_xpcs_output['numBunches']))
-    xpcs_result['photon_count_probability_per_bin_per_bunch'] = np.zeros((sum_xpcs_output['numBins'],sum_xpcs_output['numBunches'],3))
-    for binNr in range(sum_xpcs_output['numBins']):
-        number_of_pixel = xpcs_result['number_of_pixel_per_bin'][binNr]
-        if number_of_pixel==0:
-            continue
-        xpcs_result['kbar_per_bin_per_bunch'][binNr,:] = xpcs_result['photon_count_per_bin_per_bunch'][binNr,:] / number_of_pixel
-        xpcs_result['photon_count_probability_per_bin_per_bunch'][binNr,:,:] = xpcs_result['photon_histogram_per_bin_per_bunch'][binNr,:,:] / number_of_pixel
-        
-    if xpcs_result['number_of_pixel_total'] == 0:
-        xpcs_result['photon_histogram_normalized'] = np.zeros_like(xpcs_result['photon_histogram'])    
-    else:
-        xpcs_result['photon_histogram_normalized'] = xpcs_result['photon_histogram']/(xpcs_result['number_of_pixel_total']*xpcs_result['numBunches'])  
-    
-
-    ## python 
-    ## this is rather slow ~40-100ms for a 5x285x285 matrix
-    def g2_from_ttc(ttc):
-        numBins = ttc.shape[0]
-        g2 = np.zeros(shape=(numBins, sum_xpcs_output['numBunches']-1))
-        for qbinNr in range(numBins):
-            g2[qbinNr,:] = np.array([np.nanmean(np.diagonal(ttc[qbinNr,:,:],offset=i)) for i in range(1,sum_xpcs_output['numBunches']-skip_last)])
-        return g2
-    
-    ## c++ implementation 
-    ## this is rather fast ~1-2ms  for a 5x285x285 matrix
-    def g2_from_ttc_2(ttc):
-        numBins = ttc.shape[0]
-        numBunches = ttc.shape[1]
-        g2 = np.zeros(shape=(numBins, numBunches-1), dtype=np.float32)
-
-        doG2(ttc, g2)
-
-        return g2
-
-    xpcs_result['g2'], xpcs_result['g2_first_half'], xpcs_result['g2_second_half'] = g2_from_ttc_2_halves(xpcs_result['ttc'], litFrames)
-    
-    xpcs_result['g2_on_minus_off'], xpcs_result['g2_on_minus_off_first_half'], xpcs_result['g2_on_minus_off_second_half'] = g2_from_ttc_2_halves(xpcs_result['ttc_on_minus_off'], litFrames)
-    
-    xpcs_result['g2_time_axis'] = delta_t*np.arange(1,xpcs_result['g2'][0].size+1)
-
-    xpcs_result['module_info'] = sum_xpcs_output['module']
-    
-    xpcs_result['time_to_collect_xpcs_output_to_result'] = time.time() - time_to_collect_xpcs_output_to_result
-    return xpcs_result
